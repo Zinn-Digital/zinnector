@@ -1,0 +1,252 @@
+import { randomUUID } from "node:crypto";
+import { ApiError, ZinnectorError } from "./errors.js";
+import { resolveCredentials, type Credentials } from "./config.js";
+import { log, pc } from "./ui.js";
+import { VERSION } from "../version.js";
+
+/**
+ * The one place the CLI talks to the engine.
+ *
+ * Everything the tool can do is an operation in `openapi/openapi.yaml`
+ * (CLAUDE.md §2.5). This client deliberately holds NO knowledge of what the
+ * endpoints mean — no allow-lists, no enums, no copies of server-side rules.
+ * The spec's own note on `listWordPressCliCommands` says why: a client-side
+ * copy is a second authority that starts identical and drifts, so the day a
+ * command is added the stale client refuses what the engine runs happily.
+ */
+
+export interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined>;
+  /** Send an Idempotency-Key so a retry after a lost response is not a second write. */
+  idempotent?: boolean;
+  /** Milliseconds. Deploys poll, so callers can shorten this. */
+  timeoutMs?: number;
+  /** Suppress the automatic retry (used by pollers that own their own loop). */
+  noRetry?: boolean;
+}
+
+export class ZinnApi {
+  readonly base: string;
+  private readonly token: string;
+  readonly credentials: Credentials;
+  /** Whatever the last response said was left in the rate-limit window. */
+  rateLimitRemaining: number | null = null;
+
+  constructor(credentials: Credentials) {
+    this.credentials = credentials;
+    this.base = credentials.api.replace(/\/+$/, "");
+    this.token = credentials.token;
+  }
+
+  static fromEnv(profile?: string): ZinnApi {
+    return new ZinnApi(resolveCredentials(profile));
+  }
+
+  /** True for a sandbox (test-mode) key. Rendered so nobody deploys to the wrong world. */
+  get isSandbox(): boolean {
+    return this.token.startsWith("zdk_test_") || this.token.startsWith("zmcp_test_");
+  }
+
+  async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    const method = opts.method ?? "GET";
+    const url = new URL(this.base + path);
+    for (const [k, v] of Object.entries(opts.query ?? {})) {
+      if (v !== undefined) url.searchParams.set(k, String(v));
+    }
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.token}`,
+      Accept: "application/json",
+      "User-Agent": `zinnector/${VERSION} (+https://zinndigital.com/zinnector)`,
+    };
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (opts.idempotent) headers["Idempotency-Key"] = randomUUID();
+
+    const maxAttempts = opts.noRetry ? 1 : 4;
+    let lastRetryable: ApiError | undefined;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method,
+          headers,
+          body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        clearTimeout(timer);
+        const aborted = (err as Error).name === "AbortError";
+        // A network failure is retryable; a caller that opted out still gets a
+        // real error rather than a silent undefined.
+        if (attempt < maxAttempts) {
+          await sleep(backoffMs(attempt));
+          continue;
+        }
+        throw new ZinnectorError({
+          message: aborted ? "the request timed out" : "could not reach the Zinn Digital API",
+          detail: aborted
+            ? `No response from ${this.base} within ${(opts.timeoutMs ?? 30_000) / 1000}s.`
+            : `${this.base} did not answer: ${(err as Error).message}`,
+          remedy: `curl -sS ${this.base}/healthz`,
+        });
+      }
+      clearTimeout(timer);
+
+      const remaining = res.headers.get("RateLimit-Remaining");
+      if (remaining !== null) {
+        const n = Number(remaining);
+        this.rateLimitRemaining = Number.isFinite(n) ? n : null;
+      }
+
+      if (res.status === 204) return undefined as T;
+
+      const text = await res.text();
+      const parsed = text ? safeJson(text) : undefined;
+
+      if (res.ok) return parsed as T;
+
+      const err = this.toApiError(res, parsed, text);
+
+      // 429 and 5xx are worth another go; everything else is the caller's fault
+      // and retrying just bills the same wrong answer again (CLAUDE.md §2.37).
+      const retryable = res.status === 429 || (res.status >= 500 && res.status !== 501);
+      if (retryable && attempt < maxAttempts) {
+        lastRetryable = err;
+        const retryAfter = Number(res.headers.get("Retry-After"));
+        await sleep(
+          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt),
+        );
+        continue;
+      }
+      throw err;
+    }
+
+    throw (
+      lastRetryable ??
+      new ZinnectorError({
+        message: "the request could not be completed",
+        detail:
+          "Every attempt failed without producing an error to report, which should not happen.",
+        remedy: "ZINNECTOR_DEBUG=1 zinnector whoami",
+      })
+    );
+  }
+
+  get<T>(path: string, query?: RequestOptions["query"]): Promise<T> {
+    return this.request<T>(path, query ? { query } : {});
+  }
+
+  post<T>(path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
+    return this.request<T>(path, { ...opts, method: "POST", body, idempotent: true });
+  }
+
+  put<T>(path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
+    return this.request<T>(path, { ...opts, method: "PUT", body });
+  }
+
+  del<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    return this.request<T>(path, { ...opts, method: "DELETE" });
+  }
+
+  /**
+   * Turn an HTTP failure into something a person can act on.
+   *
+   * The engine's own message is preferred wherever it gave one — it knows why
+   * it refused and we do not — and the remedy is chosen from the status, which
+   * is the part a generic client CAN reason about.
+   */
+  private toApiError(res: Response, parsed: unknown, raw: string): ApiError {
+    const body = (parsed ?? {}) as {
+      detail?: string;
+      title?: string;
+      message?: string;
+      code?: string;
+      errors?: unknown;
+    };
+    const serverSaid = body.detail ?? body.title ?? body.message ?? (raw ? raw.slice(0, 400) : "");
+    const requestId =
+      res.headers.get("X-Request-Id") ?? res.headers.get("x-request-id") ?? undefined;
+
+    const remedyFor: Record<number, { message: string; remedy: string; detail?: string }> = {
+      400: { message: "the API rejected that request", remedy: "zinnector --help" },
+      401: {
+        message: "your API key was not accepted",
+        detail:
+          "The key is missing, revoked or malformed. Keys look like `zdk_live_…` (or `zdk_test_…` for sandbox).",
+        remedy: "zinnector login",
+      },
+      403: {
+        message: "your API key does not carry the permission for that",
+        detail:
+          "A key can never out-scope the person who created it. Re-create it with the scope this command needs, under Settings → API keys.",
+        remedy: "zinnector whoami --scopes",
+      },
+      404: {
+        message: "not found, or not in your scope",
+        detail:
+          "The platform answers 404 for a record that exists but belongs to another organisation, so this reads the same as a wrong id. Check the id against `zinnector sites`.",
+        remedy: "zinnector sites",
+      },
+      409: { message: "that conflicts with the current state", remedy: "zinnector status" },
+      422: { message: "the API could not accept those values", remedy: "zinnector --help" },
+      429: {
+        message: "you are being rate limited",
+        detail: "The CLI already retried with backoff and the window is still closed.",
+        remedy: "wait a minute, then re-run",
+      },
+      503: {
+        message: "that provider is not configured or is unavailable",
+        detail:
+          "This is an upstream state, not a bad request — the same call can succeed on a retry.",
+        remedy: `curl -sS ${this.base}/healthz`,
+      },
+    };
+
+    const chosen = remedyFor[res.status] ?? {
+      message: `the API answered ${res.status}`,
+      remedy: `curl -sS ${this.base}/healthz`,
+    };
+
+    return new ApiError({
+      status: res.status,
+      code: body.code,
+      requestId,
+      message: chosen.message,
+      detail: [serverSaid, chosen.detail].filter(Boolean).join("\n\n") || undefined,
+      remedy: chosen.remedy,
+    });
+  }
+
+  /** Print a warning when the key is close to its rate-limit window. */
+  warnIfThrottled(): void {
+    if (this.rateLimitRemaining !== null && this.rateLimitRemaining <= 5) {
+      log.warn(
+        `${this.rateLimitRemaining} requests left in this rate-limit window ${pc.dim("(RateLimit-Remaining)")}`,
+      );
+    }
+  }
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function backoffMs(attempt: number): number {
+  // 400ms, 800ms, 1600ms with jitter — enough to ride out a deploy-time blip
+  // without turning one impatient user into a thundering herd.
+  const base = 400 * 2 ** (attempt - 1);
+  return base + Math.floor(Math.random() * 200);
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
