@@ -225,14 +225,17 @@ Zinn Digital® Ltd · [zinndigital.com](https://zinndigital.com)
 
 ## This repository
 
-This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) — currently **v0.1.1**, MIT-licensed, requiring Node `>=24.18.1`.
+⚙️ **Generated.** This repo is a mirror of `cli/` in Zinn Digital's platform monorepo,
+published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the next
+sync — open an issue or a pull request and we will land it upstream.
+
+This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
+currently **v0.1.1**, MIT-licensed, requiring
+Node `>=24.18.1`.
 
 It ships 11 command groups: `ai`, `auth`, `bulk`, `check`, `dev`, `domains`, `hosting`, `link`, `new`, `push`, `sites`.
 
-Issues and pull requests are welcome here. The CLI is built on the public [Zinn Digital API](https://zinndigital.com/developers); nothing in it needs access to anything private.
+Issues and pull requests are welcome here. The CLI is built on the public
+[Zinn Digital API](https://zinndigital.com/developers); nothing in it needs access to
+anything private.
 
-© Zinn Digital® Ltd — Neil Lock — CEO, Zinn Digital® Ltd. `Zinn`, `Zinner` and `ZINNECTOR` are registered trade marks.
-
-<!-- The footer above is generated from cli/package.json and cli/src/. Do not edit
-     this file here: an edit is overwritten on the next sync, and a hand-maintained
-     copy of a fact is how a public repo comes to advertise a version we do not ship. -->

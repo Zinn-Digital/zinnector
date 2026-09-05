@@ -197,6 +197,9 @@ export function renderError(err: unknown): number {
   say();
   say(
     `  ${pc.dim("this is a bug — please report it at")}  ` +
+      // ⛔ The PUBLIC repo. This line is printed to every user on a crash, so it named
+      // the private monorepo to everyone who ever hit a bug — the same defect as the
+      // `bugs` field, in the one place a metadata check cannot see (W39-AB, D19106).
       pc.cyan("https://github.com/Zinn-Digital/zinnector/issues"),
   );
   if (process.env["ZINNECTOR_DEBUG"] && err instanceof Error && err.stack) {
