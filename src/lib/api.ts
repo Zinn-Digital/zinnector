@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ApiError, ZinnectorError } from "./errors.js";
-import { resolveCredentials, type Credentials } from "./config.js";
+import { resolveCredentials, updateProfileTokens, type Credentials } from "./config.js";
+import { discover, refreshTokens, tokenExpiryMs } from "./oidc.js";
 import { log, pc } from "./ui.js";
 import { VERSION } from "../version.js";
 
@@ -29,15 +30,61 @@ export interface RequestOptions {
 
 export class ZinnApi {
   readonly base: string;
-  private readonly token: string;
+  private token: string;
   readonly credentials: Credentials;
   /** Whatever the last response said was left in the rate-limit window. */
   rateLimitRemaining: number | null = null;
+  private refreshing: Promise<void> | null = null;
 
   constructor(credentials: Credentials) {
     this.credentials = credentials;
     this.base = credentials.api.replace(/\/+$/, "");
     this.token = credentials.token;
+  }
+
+  /** True when the credential names a PERSON (browser sign-in) rather than an org key. */
+  get isPerson(): boolean {
+    return this.credentials.oidc !== undefined;
+  }
+
+  /**
+   * Refresh a person's access token when it is about to lapse, or after a 401.
+   *
+   * ⛔ Once at a time: a `Promise.allSettled` fan-out (see `status`) would otherwise fire
+   * six refreshes with one refresh token, and Keycloak rotates refresh tokens — the second
+   * refresh would be refused and read as "signed out". One in-flight refresh is shared.
+   */
+  private async refreshIfNeeded(force = false): Promise<void> {
+    const session = this.credentials.oidc;
+    if (!session) return;
+    const expiresAt = session.expiresAt ?? tokenExpiryMs(this.token);
+    const soon = expiresAt !== null && expiresAt !== undefined && expiresAt - Date.now() < 30_000;
+    if (!force && !soon) return;
+    if (!this.refreshing) {
+      this.refreshing = (async () => {
+        const endpoints = await discover(session.issuer);
+        const tokens = await refreshTokens({
+          tokenEndpoint: endpoints.token_endpoint,
+          clientId: session.clientId,
+          refreshToken: session.refreshToken,
+        });
+        this.token = tokens.access_token;
+        session.refreshToken = tokens.refresh_token ?? session.refreshToken;
+        session.expiresAt = tokens.expires_in
+          ? Date.now() + tokens.expires_in * 1000
+          : (tokenExpiryMs(tokens.access_token) ?? undefined);
+        if (this.credentials.profile) {
+          updateProfileTokens(this.credentials.profile, {
+            token: tokens.access_token,
+            refresh_token: session.refreshToken,
+            expires_at: session.expiresAt,
+          });
+        }
+      })().finally(() => {
+        this.refreshing = null;
+      });
+    }
+    await this.refreshing;
   }
 
   static fromEnv(profile?: string): ZinnApi {
@@ -56,6 +103,7 @@ export class ZinnApi {
       if (v !== undefined) url.searchParams.set(k, String(v));
     }
 
+    await this.refreshIfNeeded();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.token}`,
       Accept: "application/json",
@@ -66,8 +114,10 @@ export class ZinnApi {
 
     const maxAttempts = opts.noRetry ? 1 : 4;
     let lastRetryable: ApiError | undefined;
+    let refreshedAfter401 = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      headers["Authorization"] = `Bearer ${this.token}`;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
       let res: Response;
@@ -109,6 +159,16 @@ export class ZinnApi {
       const parsed = text ? safeJson(text) : undefined;
 
       if (res.ok) return parsed as T;
+
+      // A person's access token lapsed between the pre-check and the call (or the engine's
+      // clock disagrees with ours by a few seconds): refresh once and go again. Never for an
+      // API key — a 401 there is a revoked or wrong key, and retrying would say otherwise.
+      if (res.status === 401 && this.isPerson && !refreshedAfter401) {
+        refreshedAfter401 = true;
+        await this.refreshIfNeeded(true);
+        attempt -= 1;
+        continue;
+      }
 
       const err = this.toApiError(res, parsed, text);
 
@@ -174,22 +234,36 @@ export class ZinnApi {
 
     const remedyFor: Record<number, { message: string; remedy: string; detail?: string }> = {
       400: { message: "the API rejected that request", remedy: "zinnector --help" },
-      401: {
-        message: "your API key was not accepted",
-        detail:
-          "The key is missing, revoked or malformed. Keys look like `zdk_live_…` (or `zdk_test_…` for sandbox).",
-        remedy: "zinnector login",
-      },
-      403: {
-        message: "your API key does not carry the permission for that",
-        detail:
-          "A key can never out-scope the person who created it. Re-create it with the scope this command needs, under Settings → API keys.",
-        remedy: "zinnector whoami --scopes",
-      },
+      401: this.isPerson
+        ? {
+            message: "your sign-in was not accepted",
+            detail: "The session has ended or been revoked. Sign in again.",
+            remedy: "zinnector login",
+          }
+        : {
+            message: "your API key was not accepted",
+            detail:
+              "The key is missing, revoked or malformed. Keys look like `zdk_live_…` (or `zdk_test_…` for sandbox).",
+            remedy: "zinnector login --api-key",
+          },
+      403: this.isPerson
+        ? {
+            message: "your account is not allowed to do that",
+            detail:
+              "A collaborator may act only on the sites shared with them, at the role they were given, and never on the organisation itself — its members, keys or billing. Ask the site's owner if you need more.",
+            remedy: "zinnector whoami",
+          }
+        : {
+            message: "your API key does not carry the permission for that",
+            detail:
+              "A key can never out-scope the person who created it. Re-create it with the scope this command needs, under Settings → API keys.",
+            remedy: "zinnector whoami --scopes",
+          },
       404: {
         message: "not found, or not in your scope",
-        detail:
-          "The platform answers 404 for a record that exists but belongs to another organisation, so this reads the same as a wrong id. Check the id against `zinnector sites`.",
+        detail: this.isPerson
+          ? "The platform answers 404 for a site that exists but has not been shared with you, so this reads the same as a wrong id. `zinnector sites` lists what you can reach."
+          : "The platform answers 404 for a record that exists but belongs to another organisation, so this reads the same as a wrong id. Check the id against `zinnector sites`.",
         remedy: "zinnector sites",
       },
       409: { message: "that conflicts with the current state", remedy: "zinnector status" },

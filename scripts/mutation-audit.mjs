@@ -19,9 +19,18 @@
  *   3. It RE-ASSERTS THE BASELINE between mutants. One bad restore otherwise
  *      makes every later verdict a false KILLED, and the audit would report
  *      perfect results while testing nothing.
+ *   4. It leaves a WITNESS on disk for as long as a mutant is applied, and
+ *      refuses to start while it finds one (D20907). A `finally` does not run
+ *      when a signal arrives while the process is blocked in `spawnSync`, and
+ *      what it leaves behind is by construction the most dangerous residue a
+ *      tool can leave: a PLAUSIBLE edit — these mutants are written to look like
+ *      changes a future commit might make by accident — sitting in a working
+ *      tree the author already expects to be dirty. Measured on 2026-09-06: the
+ *      engine twin of this harness was stopped and left `apikeys.manage` inside
+ *      the per-site role ladder, and `kill` had already reported it gone.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +39,62 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** @type {{name: string, file: string, find: string, replace: string}[]} */
 const MUTANTS = [
+  // ── W40-DEVTOOL: device sign-in and pull planning ────────────────────────────
+  {
+    name: "pollForToken keeps polling on access_denied",
+    file: "src/lib/oidc.ts",
+    find: 'if (body.error === "authorization_pending") continue;',
+    replace:
+      'if (body.error === "authorization_pending" || body.error === "access_denied") continue;',
+  },
+  {
+    name: "slow_down does not back off",
+    file: "src/lib/oidc.ts",
+    find: "      interval += 5;",
+    replace: "      interval += 0;",
+  },
+  {
+    name: "refresh drops the old refresh token when not rotated",
+    file: "src/lib/oidc.ts",
+    find: "refresh_token: body.refresh_token ?? opts.refreshToken,",
+    replace: "refresh_token: body.refresh_token,",
+  },
+  {
+    name: "pkce challenge is the verifier itself (plain)",
+    file: "src/lib/oidc.ts",
+    find: 'const challenge = createHash("sha256").update(verifier).digest("base64url");',
+    replace: "const challenge = verifier;",
+  },
+  {
+    name: "chooseSeam picks git whenever a repo is connected",
+    file: "src/lib/pullplan.ts",
+    find: "  if (!repo.localCloneMatches) {",
+    replace: "  if (false) {",
+  },
+  {
+    name: "planArchive takes wp-config.php by default",
+    file: "src/lib/pullplan.ts",
+    find: 'if (rel === "wp-config.php" && !opts.liveConfig) {',
+    replace: "if (false) {",
+  },
+  {
+    name: "planArchive takes the database dump",
+    file: "src/lib/pullplan.ts",
+    find: "    if (!entry.startsWith(docroot)) {",
+    replace: "    if (false) {",
+  },
+  {
+    name: "pickBackup ignores restorable",
+    file: "src/lib/pullplan.ts",
+    find: ".filter((r) => r.restorable && r.finished_at)",
+    replace: ".filter((r) => r.finished_at)",
+  },
+  {
+    name: "pickBackup ignores the age window",
+    file: "src/lib/pullplan.ts",
+    find: "return ageHours <= opts.maxAgeHours ? newest : null;",
+    replace: "return newest;",
+  },
   {
     name: "php mismatch: every gap graded high, losing the major/minor distinction",
     file: "src/preflight/compare.ts",
@@ -156,16 +221,64 @@ const MUTANTS = [
     find: `  const cleaned = url.trim().replace(/\\.git$/, "");`,
     replace: `  const cleaned = url.trim();`,
   },
+  // ── The Windows runtime crash (0.1.1 → 0.1.2) ──────────────────────────────
+  {
+    name: "toolchain: every Node treated as able to run the runtime (Node 26 → node-gyp → 'install Visual Studio')",
+    file: "src/runtime/node.ts",
+    find: `  return !NODE_ABIS_WITH_RUNTIME_PREBUILTS.has(abi);`,
+    replace: `  return false;`,
+  },
+  {
+    name: "toolchain: the Windows npm entry looked for under lib/ as on Unix",
+    file: "src/runtime/node.ts",
+    find: `    return [win32.join(dir, "node_modules", "npm", "bin", "npm-cli.js")];`,
+    replace: `    return [win32.join(dir, "lib", "node_modules", "npm", "bin", "npm-cli.js")];`,
+  },
+  {
+    name: "toolchain: the Windows download asked for as a .tar.gz that nodejs.org does not publish",
+    file: "src/runtime/node.ts",
+    find: `      file: \`\${dir}.zip\`,`,
+    replace: `      file: \`\${dir}.tar.gz\`,`,
+  },
+  {
+    name: "toolchain: the newest release of the WRONG major picked from the index",
+    file: "src/runtime/node.ts",
+    find: `    if (entry.version.startsWith(\`v\${major}.\`)) return entry.version;`,
+    replace: `    if (entry.version.startsWith(\`v\${major + 1}.\`)) return entry.version;`,
+  },
+  {
+    name: "docs table: the escape character itself left unescaped (CodeQL's finding, D20887)",
+    file: "scripts/command-reference.mjs",
+    // ⛔⛔ `String(s).` is load-bearing, not decoration. This entry read
+    // `    .replace(…)` — a four-space-indented continuation line — from the day it was
+    // written, and `cell` has ALWAYS been one line, so the mutant NEVER applied. It was
+    // written from the shape its author pictured rather than from the file, which is
+    // §2.24's third expression of one intention: the mutant, the code and the comment
+    // all agreed with each other and none of them with the source.
+    find: `String(s).replace(/\\\\/g, "\\\\\\\\")`,
+    replace: `String(s).replace(/\\\\/g, "\\\\")`,
+  },
+  {
+    name: "installer: npm spawned by name again (spawn EINVAL on Windows — the 0.1.1 crash)",
+    file: "src/runtime/playground.ts",
+    find: `    file: toolchain.node,
+    args: [
+      toolchain.npmCli,`,
+    replace: `    file: "npm",
+    args: [`,
+  },
 ];
 
 function runTests() {
   // Exit code only. A transcript can be partial, buffered or truncated; the
   // exit status of the process cannot.
-  // ⛔ Never `shell: true` — it propagates the caller's shell settings into the
-  // child. On Windows `npx` is a `.cmd` shim, which is the only reason a shell
-  // was tempting; naming the shim resolves it without one.
-  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
-  const res = spawnSync(npx, ["vitest", "run", "--reporter=dot"], {
+  // ⛔ Never `shell: true`, and never `npx` either: on Windows `npx` is a `.cmd`
+  // shim, and since CVE-2024-27980 a `.cmd` cannot be spawned without a shell at
+  // all (`spawn EINVAL`). This file used to name `npx.cmd` here — the same defect
+  // 0.1.1 shipped to the owner's PC. The runner is a JavaScript file, so the node
+  // that is already running this script runs it, identically on every platform.
+  const vitest = join(ROOT, "node_modules", "vitest", "vitest.mjs");
+  const res = spawnSync(process.execPath, [vitest, "run", "--reporter=dot"], {
     cwd: ROOT,
     stdio: "ignore",
     shell: false,
@@ -180,15 +293,115 @@ for (const m of MUTANTS) {
   }
 }
 
+/**
+ * The witness — written BEFORE the first mutated byte, removed only after the restore has
+ * been verified byte-for-byte. It carries the original contents, so a later run can put the
+ * tree back rather than merely telling somebody that it is broken.
+ */
+const WITNESS = join(ROOT, ".mutation-audit-active.json");
+
+function armWitness(file, name, original) {
+  writeFileSync(
+    WITNESS,
+    JSON.stringify({ file, mutant: name, startedAt: new Date().toISOString(), original }),
+  );
+}
+
+function disarmWitness(file, original) {
+  // ⛔ Verified, not assumed: the point of the witness is that a restore may not have
+  // happened, so clearing it on faith would re-create the hazard one level up.
+  if (readFileSync(join(ROOT, file), "utf8") !== original) return false;
+  rmSync(WITNESS, { force: true });
+  return true;
+}
+
+/** Put the tree back from a witness left by an interrupted run, and say what was found. */
+function recoverFromWitness() {
+  if (!existsSync(WITNESS)) return;
+  const held = JSON.parse(readFileSync(WITNESS, "utf8"));
+  const path = join(ROOT, held.file);
+  const now = readFileSync(path, "utf8");
+  if (now === held.original) {
+    console.error(
+      `\nA previous run left a witness for "${held.mutant}" but ${held.file} is already clean — clearing it.`,
+    );
+    rmSync(WITNESS, { force: true });
+    return;
+  }
+  writeFileSync(path, held.original);
+  console.error(
+    `\n⛔ A PREVIOUS RUN WAS INTERRUPTED WITH A MUTANT APPLIED (D20907).\n` +
+      `   file:   ${held.file}\n   mutant: ${held.mutant}\n   started: ${held.startedAt}\n` +
+      `   It has been restored from the witness. Re-run when you have confirmed the tree.\n`,
+  );
+  rmSync(WITNESS, { force: true });
+  if (!process.argv.includes("--self-test")) process.exit(2);
+}
+
 function restoreAll() {
   for (const [file, contents] of originals) {
     writeFileSync(join(ROOT, file), contents);
   }
+  rmSync(WITNESS, { force: true });
 }
 
 let killed = 0;
 let survived = 0;
 const problems = [];
+
+/**
+ * Prove the recovery can actually fire — on a scratch file, never on a source one.
+ *
+ * ⛔⛤ **The first demonstration of this fix pointed a hand-written witness at
+ * `src/lib/pullplan.ts` and truncated it to one line**, on a branch where that file was
+ * still untracked, so `git checkout --` could not put it back. The repair for "an
+ * interrupted audit clobbers a real file" clobbered a real file (§2.24 — the repair is
+ * drawn from the same well as the defect, committed while thinking about nothing else).
+ * A control that can only be demonstrated destructively will be demonstrated destructively.
+ */
+function selfTest() {
+  const scratch = ".mutation-audit-selftest.tmp";
+  const path = join(ROOT, scratch);
+  const good = "the original contents\n";
+  writeFileSync(path, good);
+  armWitness(scratch, "self-test", good);
+  writeFileSync(path, "a mutant nobody wants\n");
+
+  try {
+    recoverFromWitness();
+  } catch {
+    /* recoverFromWitness exits; under the self-test we only care about the effect */
+  }
+  // ⛔ Declared HERE rather than initialised to `false` above: the initialiser was dead —
+  // every path overwrites it before it is read — and `no-useless-assignment` refuses a
+  // value nothing can observe. Assigning it once, where it is computed, says the same
+  // thing without a stale initial value a reader has to check is unreachable.
+  const restored = readFileSync(path, "utf8") === good;
+  const witnessGone = !existsSync(WITNESS);
+  rmSync(path, { force: true });
+  rmSync(WITNESS, { force: true });
+
+  // ⭐ Both directions: it must restore, AND it must clear the witness. A recovery that
+  // leaves the witness behind refuses every later run of a healthy tree.
+  console.log(`self-test: mutant restored from witness  ${restored ? "yes" : "NO"}`);
+  console.log(`self-test: witness cleared afterwards    ${witnessGone ? "yes" : "NO"}`);
+  process.exit(restored && witnessGone ? 0 : 1);
+}
+
+if (process.argv.includes("--self-test")) selfTest();
+
+// ⛔ Before anything else, including the baseline: a tree holding a leftover mutant would
+// make the baseline red and send the author hunting a defect that is this harness's residue.
+recoverFromWitness();
+
+// A signal that arrives between the write and the restore is the case a `finally` misses.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    restoreAll();
+    console.error(`\n${signal}: restored every mutated file before exiting.`);
+    process.exit(130);
+  });
+}
 
 try {
   process.stdout.write("baseline… ");
@@ -217,9 +430,16 @@ try {
       continue;
     }
 
+    armWitness(m.file, m.name, original);
     writeFileSync(path, original.replace(m.find, m.replace));
     const passed = runTests();
     writeFileSync(path, original);
+    if (!disarmWitness(m.file, original)) {
+      console.error(
+        `\nRESTORE FAILED for ${m.file} after mutant ${i + 1}. The witness is kept at ${WITNESS}.`,
+      );
+      process.exit(2);
+    }
 
     // Re-assert the baseline: if a restore ever goes wrong, every later verdict
     // becomes a false KILLED and the audit silently stops measuring anything.

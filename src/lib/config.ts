@@ -36,6 +36,18 @@ export interface Profile {
   api?: string;
   org_id?: string;
   label?: string;
+  /**
+   * `api_key` — a per-org key pasted at `zinnector login --api-key` (the default when a
+   * key is piped in). `oidc` — a PERSON, signed in through the browser: `token` is the
+   * access token and the fields below refresh it. Absent means `api_key`, so profiles
+   * written before this field existed keep working unchanged.
+   */
+  kind?: "api_key" | "oidc";
+  refresh_token?: string;
+  /** Epoch milliseconds at which `token` stops being accepted. */
+  expires_at?: number;
+  issuer?: string;
+  client_id?: string;
 }
 
 export interface ConfigFile {
@@ -91,11 +103,20 @@ export function removeProfile(name: string): boolean {
   return true;
 }
 
+export interface OidcSession {
+  issuer: string;
+  clientId: string;
+  refreshToken: string;
+  expiresAt: number | undefined;
+}
+
 export interface Credentials {
   token: string;
   api: string;
   source: "env" | "profile";
   profile: string | undefined;
+  /** Present for a person signed in through the browser; the client refreshes with it. */
+  oidc?: OidcSession | undefined;
 }
 
 /**
@@ -144,7 +165,33 @@ export function resolveCredentials(profileName?: string): Credentials {
     api: process.env["ZINNECTOR_API"] ?? profile.api ?? DEFAULT_API,
     source: "profile",
     profile: name,
+    oidc:
+      profile.kind === "oidc" && profile.refresh_token && profile.issuer
+        ? {
+            issuer: profile.issuer,
+            clientId: profile.client_id ?? "cli",
+            refreshToken: profile.refresh_token,
+            expiresAt: profile.expires_at,
+          }
+        : undefined,
   };
+}
+
+/** Write refreshed tokens back onto a profile, keeping everything else it holds. */
+export function updateProfileTokens(
+  name: string,
+  tokens: { token: string; refresh_token?: string | undefined; expires_at?: number | undefined },
+): void {
+  const cfg = readConfig();
+  const existing = cfg.profiles[name];
+  if (!existing) return;
+  cfg.profiles[name] = {
+    ...existing,
+    token: tokens.token,
+    refresh_token: tokens.refresh_token ?? existing.refresh_token,
+    expires_at: tokens.expires_at ?? existing.expires_at,
+  };
+  writeConfig(cfg);
 }
 
 /** True when a credential is available without prompting. */

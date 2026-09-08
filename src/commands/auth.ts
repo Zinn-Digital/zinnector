@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { fstatSync } from "node:fs";
 import { ZinnApi } from "../lib/api.js";
 import {
   DEFAULT_API,
@@ -10,74 +11,123 @@ import {
   configPermissionWarning,
 } from "../lib/config.js";
 import { ApiError, ZinnectorError } from "../lib/errors.js";
-import { secret } from "../lib/prompt.js";
-import { data, heading, log, pc, table, orDash } from "../lib/ui.js";
-import type { Me } from "../lib/types.js";
+import {
+  CLI_CLIENT_ID,
+  DEFAULT_ISSUER,
+  discover,
+  openInBrowser,
+  pkce,
+  pollForToken,
+  startDeviceFlow,
+  tokenExpiryMs,
+} from "../lib/oidc.js";
+import { confirm, isInteractive, secret } from "../lib/prompt.js";
+import { listAllSites } from "../lib/resolve.js";
+import { data, heading, log, pc, spinner, table, orDash } from "../lib/ui.js";
+import type { Invitation, Me, Paged, PrincipalResponse } from "../lib/types.js";
+
+/** Read `GET /v1/me` (a person) into the flat shape the rest of the CLI renders. */
+export function flattenMe(raw: PrincipalResponse): Me {
+  return {
+    id: raw.user?.id,
+    email: raw.user?.email,
+    name: raw.user?.name,
+    locale: raw.user?.locale,
+    memberships: raw.memberships ?? [],
+  };
+}
+
+/**
+ * Is there a key ON STDIN — as opposed to merely no terminal attached?
+ *
+ * ⛔⛔ **This was `!process.stdin.isTTY`, which is a different question that happens to give
+ * the same answer in exactly one case** (D20906, found by walking `zinnector login` on
+ * production). `echo "$KEY" | zinnector login` has no TTY and a key. A cron job, a CI step, an
+ * `ssh host zinnector login`, and anything started with stdin on `/dev/null` have no TTY and no
+ * key — and every one of them was sent down the API-key path and told *"no API key was
+ * supplied"*, when the device flow is the mechanism that exists precisely because there is no
+ * terminal: it prints a URL and a code and polls, and the person uses any device they like.
+ *
+ * ⭐ A pipe or a redirected file is somebody handing us bytes. A character device — a TTY, or
+ * `/dev/null` — is not. That is the discriminator, and it is a pure function of the stat so a
+ * test can drive both sides without a terminal (§2.24: watch it fail on the real case).
+ */
+export function looksLikeAPipedKey(
+  stdin: { isTTY?: boolean | undefined },
+  stat: { isFIFO(): boolean; isFile(): boolean } | null,
+): boolean {
+  if (stdin.isTTY) return false;
+  if (stat === null) return false;
+  return stat.isFIFO() || stat.isFile();
+}
+
+function stdinHoldsAKey(): boolean {
+  try {
+    return looksLikeAPipedKey(process.stdin, fstatSync(0));
+  } catch {
+    // No stdin to stat at all — not a piped key, so the browser flow is the right default.
+    return false;
+  }
+}
+
+/** "Only the sites shared with me", as the engine defines it: every membership is the narrowing role. */
+export function isCollaboratorOnly(memberships: readonly { role: string }[]): boolean {
+  return memberships.length > 0 && memberships.every((m) => m.role === "site_collaborator");
+}
 
 export function registerAuth(program: Command): void {
   program
     .command("login")
-    .description("sign in with a Zinn Digital API key")
+    .description("sign in — with your own account in the browser, or with an API key")
     .option("--profile <name>", "store under a named profile", "default")
     .option("--api <url>", "API base URL", DEFAULT_API)
+    .option("--api-key", "paste a per-organisation API key instead of signing in as yourself")
+    .option(
+      "--issuer <url>",
+      "the sign-in service",
+      process.env["ZINNECTOR_ISSUER"] ?? DEFAULT_ISSUER,
+    )
+    .option("--no-browser", "print the sign-in link without trying to open a browser")
     .addHelpText(
       "after",
       `
-Create a key in the dashboard under Settings ${pc.dim("→")} API keys, then run this.
-The key is read from a prompt or from stdin — never from the command line, so it
-cannot end up in your shell history or in a process listing.
+Two ways in, and they mean different things:
+
+  ${pc.bold("as yourself")}  ${pc.dim("(default in a terminal)")}
+    A short code appears here and a page opens in your browser. Sign in there with
+    your Zinn Digital account — the one a site owner shared a site with — and this
+    CLI sees exactly the sites you were given, nothing else, with every action
+    recorded under your name.
+
+  ${pc.bold("with an API key")}  ${pc.dim("(--api-key, or a key piped in)")}
+    A key belongs to a whole organisation and is never narrowed to one site. Right for
+    CI and for scripting your own estate; wrong for a contractor.
 
   ${pc.dim("$")} zinnector login
+  ${pc.dim("$")} zinnector login --api-key
   ${pc.dim("$")} echo "$ZINN_API_KEY" | zinnector login --profile ci
 `,
     )
-    .action(async (opts: { profile: string; api: string }) => {
-      heading("Sign in to Zinn Digital", opts.api);
-      log.plain("");
-      log.dim("  Keys look like zdk_live_… (or zdk_test_… for sandbox).");
-      log.dim("  Dashboard → Settings → API keys");
-      log.plain("");
-
-      const token = await secret("API key:");
-      if (!/^z(dk|mcp)_(live|test)_/.test(token)) {
-        log.warn("that does not look like a Zinn Digital API key — trying it anyway");
-      }
-
-      // ⛔ Verify BEFORE writing. Storing an unverified token means the failure
-      // surfaces on some unrelated command later, and the user has no reason to
-      // connect it back to this moment.
-      const api = new ZinnApi({
-        token,
-        api: opts.api,
-        source: "profile",
-        profile: opts.profile,
-      });
-      const me = await api.get<Me>("/v1/me");
-
-      saveProfile(opts.profile, {
-        token,
-        api: opts.api,
-        org_id: me.org_id,
-        label: me.email ?? me.name,
-      });
-
-      log.plain("");
-      log.ok(
-        `signed in as ${pc.bold(me.email ?? me.name ?? "your account")}` +
-          (me.org_name ? pc.dim(`  ${me.org_name}`) : ""),
-      );
-      if (api.isSandbox) {
-        log.warn("this is a SANDBOX key — nothing you do with it touches live sites");
-      }
-      log.dim(`  stored in ${CONFIG_PATH} (mode 600) as profile “${opts.profile}”`);
-      log.plain("");
-      log.step(`next: ${pc.cyan("zinnector sites")}`);
-      log.plain("");
-    });
+    .action(
+      async (opts: {
+        profile: string;
+        api: string;
+        apiKey?: boolean;
+        issuer: string;
+        browser: boolean;
+      }) => {
+        const useKey = Boolean(opts.apiKey) || stdinHoldsAKey();
+        if (useKey) {
+          await loginWithApiKey(opts);
+          return;
+        }
+        await loginAsPerson(opts);
+      },
+    );
 
   program
     .command("logout")
-    .description("forget a stored API key")
+    .description("forget a stored sign-in")
     .option("--profile <name>", "which profile to forget", "default")
     .action((opts: { profile: string }) => {
       const removed = removeProfile(opts.profile);
@@ -90,56 +140,55 @@ cannot end up in your shell history or in a process listing.
       }
       log.ok(`signed out of profile “${opts.profile}”`);
       log.dim(
-        "  The key still exists on the platform — revoke it in the dashboard if it is no longer needed.",
+        "  An API key still exists on the platform — revoke it in the dashboard if it is no longer needed.",
       );
     });
 
   program
     .command("whoami")
-    .description("show who this CLI is authenticated as")
+    .description("show who this CLI is signed in as, and what it can reach")
     .option("--profile <name>", "use a named profile")
-    .option("--scopes", "list the permissions this key carries")
+    .option("--scopes", "list the permissions an API key carries")
     .option("--json", "machine-readable output")
     .action(async (opts: { profile?: string; scopes?: boolean; json?: boolean }) => {
       const creds = resolveCredentials(opts.profile);
       const api = new ZinnApi(creds);
 
-      // ⛔⛔ `/v1/me` REFUSES AN API KEY, AND AN API KEY IS THIS CLI'S ONLY CREDENTIAL.
-      // `MeView` raises *"This endpoint requires a user session; API keys are org-scoped."*
-      // by design — so `zinnector whoami`, whose one job is answering "who am I signed in
-      // as", answered `403 FORBIDDEN` for **every customer who ever ran it**, and `--scopes`
-      // was unreachable with it (W37-G, D17368, found by installing the published npm build
-      // and running it rather than by reading anything).
-      //
-      // ⛔ The engine is not the defect and must not be "fixed": widening `/v1/me` to
-      // machine credentials would make a per-org key answer questions about a person. What
-      // was wrong is that this command asked the one endpoint its own credential cannot use.
-      //
-      // ⭐ `/v1/orgs` DOES answer an API key, and it answers the question actually being
-      // asked: a key is org-scoped, so *which organisation* is what "who am I" means here.
-      // The fall-back is on `status === 403` alone — a 401 is a bad or revoked key and must
-      // keep reading as one, not be dressed up as a successful sign-in.
+      // ⛔⛔ `/v1/me` REFUSES AN API KEY — it answers for a PERSON. For a key the fall-back
+      // is `/v1/orgs`, on `status === 403` alone: a 401 is a bad or revoked key and must keep
+      // reading as one, not be dressed up as a successful sign-in (W37-G, D17368).
       let me: Me;
       try {
-        me = await api.get<Me>("/v1/me");
+        me = flattenMe(await api.get<PrincipalResponse>("/v1/me"));
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 403) throw error;
         const orgs = await api.get<{ data?: { id?: string; name?: string }[] }>("/v1/orgs");
         const rows = orgs.data ?? [];
-        // ⛔ The FIRST org is not "the key's org" and pretending otherwise would print a
-        // confident wrong name: `/v1/orgs` returns the whole subtree a reseller can see, and
-        // its order is not a scoping statement. With more than one we say how many rather
-        // than choose (§2.44 — the ambiguous value must not render as the reassuring one).
+        // ⛔ The FIRST org is not "the key's org": `/v1/orgs` returns the whole subtree a
+        // reseller can see. With more than one we say how many rather than choose (§2.44).
         me =
           rows.length === 1
             ? { org_id: rows[0]?.id, org_name: rows[0]?.name }
             : { org_name: `${rows.length} organisations in scope` };
       }
 
+      const collaborator = isCollaboratorOnly(me.memberships ?? []);
+      const sites = collaborator ? await listAllSites(api) : [];
+
       if (opts.json) {
         data(
           JSON.stringify(
-            { ...me, api: creds.api, sandbox: api.isSandbox, source: creds.source },
+            {
+              ...me,
+              api: creds.api,
+              sandbox: api.isSandbox,
+              source: creds.source,
+              kind: api.isPerson ? "person" : "api_key",
+              collaborator_only: collaborator,
+              shared_sites: collaborator
+                ? sites.map((s) => ({ id: s.id, domain: s.primary_domain }))
+                : undefined,
+            },
             null,
             2,
           ),
@@ -150,7 +199,18 @@ cannot end up in your shell history or in a process listing.
       heading("Signed in", creds.api);
       table([
         ["account", orDash(me.email ?? me.name)],
-        ["organisation", orDash(me.org_name ?? me.org_id)],
+        [
+          "as",
+          api.isPerson
+            ? collaborator
+              ? `a site collaborator ${pc.dim("(you see only the sites shared with you)")}`
+              : "a member of your organisation"
+            : `an organisation API key ${pc.dim("(never narrowed to one site)")}`,
+        ],
+        [
+          "organisation",
+          orDash(me.org_name ?? me.org_id ?? me.memberships?.map((m) => m.org_id).join(", ")),
+        ],
         ["mode", api.isSandbox ? pc.yellow("sandbox (zdk_test_)") : pc.green("live")],
         [
           "credential",
@@ -160,14 +220,28 @@ cannot end up in your shell history or in a process listing.
         ],
       ]);
 
+      if (collaborator) {
+        log.plain("");
+        if (sites.length === 0) {
+          // §2.44: an empty list here is ambiguous only in one direction — nothing has
+          // been shared, or every grant has lapsed. Both mean the same next step.
+          log.warn("no sites are shared with you right now");
+          log.dim(
+            "  Ask the site's owner to share it, or accept a pending invitation: zinnector invitations",
+          );
+        } else {
+          log.info(`${sites.length} site${sites.length === 1 ? "" : "s"} shared with you`);
+          for (const s of sites)
+            log.plain(`  ${pc.dim("·")} ${pc.bold(s.primary_domain || s.name)}  ${pc.dim(s.id)}`);
+        }
+      }
+
       if (opts.scopes) {
         log.plain("");
         const perms = me.permissions ?? [];
         if (perms.length === 0) {
-          // §2.44: an empty list here is ambiguous — it may mean "no scopes" or
-          // "this endpoint does not report scopes". Say which we cannot tell.
           log.warn(
-            "this key reported no permissions — that may mean it carries none, or that the API does not expose them here",
+            "this credential reported no permissions — that may mean it carries none, or that the API does not expose them here",
           );
         } else {
           log.dim(`  ${perms.length} permissions`);
@@ -182,4 +256,180 @@ cannot end up in your shell history or in a process listing.
       }
       log.plain("");
     });
+}
+
+async function loginWithApiKey(opts: { profile: string; api: string }): Promise<void> {
+  heading("Sign in to Zinn Digital with an API key", opts.api);
+  log.plain("");
+  log.dim("  Keys look like zdk_live_… (or zdk_test_… for sandbox).");
+  log.dim("  Dashboard → Settings → API keys");
+  log.plain("");
+
+  const token = await secret("API key:");
+  if (!/^z(dk|mcp)_(live|test)_/.test(token)) {
+    log.warn("that does not look like a Zinn Digital API key — trying it anyway");
+  }
+
+  // ⛔ Verify BEFORE writing. Storing an unverified token means the failure surfaces on
+  // some unrelated command later, with no reason to connect it back to this moment.
+  const api = new ZinnApi({ token, api: opts.api, source: "profile", profile: opts.profile });
+  const orgs = await api.get<{ data?: { id?: string; name?: string }[] }>("/v1/orgs");
+  const rows = orgs.data ?? [];
+  const label = rows.length === 1 ? rows[0]?.name : `${rows.length} organisations`;
+
+  saveProfile(opts.profile, {
+    kind: "api_key",
+    token,
+    api: opts.api,
+    org_id: rows.length === 1 ? rows[0]?.id : undefined,
+    label,
+  });
+
+  log.plain("");
+  log.ok(`signed in with an API key${label ? pc.dim(`  ${label}`) : ""}`);
+  if (api.isSandbox) {
+    log.warn("this is a SANDBOX key — nothing you do with it touches live sites");
+  }
+  log.dim(`  stored in ${CONFIG_PATH} (mode 600) as profile “${opts.profile}”`);
+  log.plain("");
+  log.step(`next: ${pc.cyan("zinnector sites")}`);
+  log.plain("");
+}
+
+async function loginAsPerson(opts: {
+  profile: string;
+  api: string;
+  issuer: string;
+  browser: boolean;
+}): Promise<void> {
+  heading("Sign in to Zinn Digital", opts.issuer);
+  const endpoints = await discover(opts.issuer);
+  const { verifier, challenge } = pkce();
+  const auth = await startDeviceFlow({ endpoints, clientId: CLI_CLIENT_ID, challenge });
+  const link = auth.verification_uri_complete ?? auth.verification_uri;
+
+  log.plain("");
+  log.plain(`  Open  ${pc.cyan(pc.bold(link))}`);
+  log.plain(`  and enter the code  ${pc.bold(auth.user_code)}  if it asks for one.`);
+  log.plain("");
+  log.dim("  Any device will do — this works over SSH too. The code is single-use and");
+  log.dim(`  expires in ${Math.round(auth.expires_in / 60)} minutes.`);
+  log.plain("");
+  if (opts.browser && isInteractive()) openInBrowser(link);
+
+  const spin = spinner("waiting for you to sign in");
+  const tokens = await pollForToken({
+    endpoints,
+    clientId: CLI_CLIENT_ID,
+    deviceCode: auth.device_code,
+    verifier,
+    intervalSeconds: auth.interval ?? 5,
+    expiresInSeconds: auth.expires_in,
+    onTick: (left) => spin.update(`waiting for you to sign in ${pc.dim(`(${left}s left)`)}`),
+  }).catch((err: unknown) => {
+    spin.fail("not signed in");
+    throw err;
+  });
+  spin.succeed("signed in");
+
+  const expiresAt = tokens.expires_in
+    ? Date.now() + tokens.expires_in * 1000
+    : (tokenExpiryMs(tokens.access_token) ?? undefined);
+  const creds = {
+    token: tokens.access_token,
+    api: opts.api,
+    source: "profile" as const,
+    profile: opts.profile,
+    oidc: tokens.refresh_token
+      ? {
+          issuer: opts.issuer,
+          clientId: CLI_CLIENT_ID,
+          refreshToken: tokens.refresh_token,
+          expiresAt,
+        }
+      : undefined,
+  };
+  const api = new ZinnApi(creds);
+
+  // ⛔ Verify against the ENGINE before writing anything: a token the identity provider
+  // issued can still be one the API refuses (wrong audience, an account with no membership
+  // anywhere yet). Storing it would move the failure to some unrelated command later.
+  const me = flattenMe(await api.get<PrincipalResponse>("/v1/me"));
+
+  saveProfile(opts.profile, {
+    kind: "oidc",
+    token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    expires_at: expiresAt,
+    issuer: opts.issuer,
+    client_id: CLI_CLIENT_ID,
+    api: opts.api,
+    label: me.email ?? me.name,
+  });
+
+  log.plain("");
+  log.ok(`signed in as ${pc.bold(me.email ?? me.name ?? "your account")}`);
+  log.dim(`  stored in ${CONFIG_PATH} (mode 600) as profile “${opts.profile}”`);
+  if (!tokens.refresh_token) {
+    log.warn(
+      "no refresh token was issued — you will need to sign in again when this session lapses",
+    );
+  }
+
+  // ⭐ The moment a developer most needs it: somebody shared a site with an address that
+  // had no account, they have just created one and signed in, and the invitation is the
+  // only thing between them and `zinnector pull`. Offered here, not hidden on a screen.
+  await offerPendingInvitations(api, me);
+
+  log.plain("");
+  log.step(`next: ${pc.cyan("zinnector sites")}`);
+  log.plain("");
+}
+
+/** Show the person's pending invitations and, interactively, accept them one by one. */
+export async function offerPendingInvitations(api: ZinnApi, me: Me): Promise<number> {
+  const res = await api
+    .get<Paged<Invitation> | Invitation[]>("/v1/members/invitations/mine")
+    .catch(() => null);
+  if (!res) return 0;
+  const invitations = Array.isArray(res) ? res : (res.results ?? res.items ?? res.data ?? []);
+  if (invitations.length === 0) return 0;
+
+  log.plain("");
+  log.info(
+    `${invitations.length} invitation${invitations.length === 1 ? "" : "s"} waiting for ${me.email ?? "you"}`,
+  );
+  let accepted = 0;
+  for (const inv of invitations) {
+    log.plain("");
+    log.plain(`  ${describeInvitation(inv)}`);
+    if (!isInteractive()) continue;
+    const yes = await confirm("accept it?");
+    if (!yes) continue;
+    await api.post(`/v1/members/invitations/${inv.id}/accept`, {});
+    accepted += 1;
+    log.ok(
+      inv.site_grants.length > 0
+        ? `you now have access to ${inv.site_grants.map((g) => pc.bold(g.primary_domain)).join(", ")}`
+        : `you have joined ${pc.bold(inv.org_name || inv.org_id)}`,
+    );
+  }
+  if (!isInteractive() && invitations.length > 0) {
+    log.dim(`  accept with: ${pc.cyan("zinnector invitations accept <id>")}`);
+  }
+  return accepted;
+}
+
+export function describeInvitation(inv: Invitation): string {
+  const org = pc.bold(inv.org_name || inv.org_id);
+  if (inv.site_grants.length === 1 && inv.site_grants[0]) {
+    const g = inv.site_grants[0];
+    return `${org} has shared ${pc.bold(g.primary_domain)} with you as ${g.role}  ${pc.dim(inv.id)}`;
+  }
+  if (inv.site_grants.length > 1) {
+    return `${org} has shared ${inv.site_grants.length} sites with you: ${inv.site_grants
+      .map((g) => `${g.primary_domain} (${g.role})`)
+      .join(", ")}  ${pc.dim(inv.id)}`;
+  }
+  return `${org} has invited you to join them as ${inv.role}  ${pc.dim(inv.id)}`;
 }

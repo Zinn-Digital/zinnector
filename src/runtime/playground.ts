@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { CACHE_DIR } from "../lib/config.js";
 import { mountPlan } from "../lib/detect.js";
 import { ZinnectorError } from "../lib/errors.js";
 import { log, pc, spinner } from "../lib/ui.js";
+import { resolveToolchain, toolchainNote, type NodeToolchain } from "./node.js";
 import type {
   Runtime,
   RuntimeAvailability,
@@ -62,17 +63,26 @@ export class PlaygroundRuntime implements Runtime {
    * next to a WordPress theme would end up in their repository and, worse,
    * inside the tree `push` measures and deploys.
    */
-  async ensure(opts: { yes: boolean }): Promise<void> {
+  async ensure(opts: { yes: boolean; reset?: boolean }): Promise<void> {
+    if (opts.reset) {
+      // ⛔ The whole runtime directory, not only node_modules: a runtime that installed
+      // but will not boot is indistinguishable from a healthy one by any `existsSync`,
+      // so the user gets a switch that starts again from nothing.
+      rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+    }
     if (existsSync(ENTRY)) return;
 
     if (!opts.yes && process.stdin.isTTY) {
+      const note = toolchainNote();
       log.blank();
       log.info(pc.bold("the local playground needs its WordPress runtime"));
       log.blank();
       log.plain(`  ${pc.dim("package")}  ${PLAYGROUND_PKG}`);
       log.plain(`  ${pc.dim("size")}     ~570 MB, once — every PHP build from 5.2 to 8.5`);
       log.plain(`  ${pc.dim("into")}     ${ROOT}`);
-      log.plain(`  ${pc.dim("needs")}    nothing else. No Docker, no MAMP, no PHP on your PATH.`);
+      log.plain(
+        `  ${pc.dim("needs")}    ${note ?? "nothing else. No Docker, no MAMP, no PHP on your PATH."}`,
+      );
       log.blank();
       const ok = await confirm("install it now?");
       if (!ok) {
@@ -85,38 +95,45 @@ export class PlaygroundRuntime implements Runtime {
       }
     }
 
+    // ⛔ A previous install that died half way — a killed terminal, a failed native
+    // build, an EPERM on Windows while npm was cleaning up — leaves a node_modules that
+    // looks like a runtime and is not. npm does not repair a broken tree in place, so
+    // start it from nothing (§2.44: "the directory exists" is not "the runtime works").
+    rmSync(join(ROOT, "node_modules"), {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 250,
+    });
     mkdirSync(ROOT, { recursive: true });
-    const spin = spinner(`downloading the WordPress runtime (~570 MB, once)`);
-    const code = await run(
-      "npm",
-      [
-        "install",
-        PLAYGROUND_PKG,
-        "--prefix",
-        ROOT,
-        "--no-audit",
-        "--no-fund",
-        "--no-package-lock",
-        "--loglevel",
-        "error",
-      ],
-      { cwd: ROOT },
-    );
-    if (code !== 0 || !existsSync(ENTRY)) {
+
+    const spin = spinner("preparing the WordPress runtime");
+    const toolchain = await resolveToolchain({ onProgress: (line) => spin.update(line) });
+    spin.update("downloading the WordPress runtime (~570 MB, once)");
+    const invocation = installInvocation(toolchain);
+    const result = await run(invocation.file, invocation.args, { cwd: ROOT });
+    if (result.code !== 0 || !existsSync(ENTRY)) {
       spin.fail("the runtime could not be installed");
+      const tail = result.stderr.trim().split("\n").slice(-6).join("\n");
       throw new ZinnectorError({
         message: "the local playground runtime could not be installed",
-        detail: `npm exited ${code}. This is almost always a network or registry-proxy problem rather than anything about your project.`,
-        remedy: `npm install ${PLAYGROUND_PKG} --prefix ${ROOT}`,
+        detail:
+          (result.error ? `${result.error}. ` : `npm exited ${result.code}. `) +
+          (tail ? `npm said:\n${tail}\n` : "") +
+          `It ran under ${toolchain.managed ? "the runtime's own" : "your"} Node ${toolchain.version}.`,
+        remedy: `"${toolchain.node}" "${toolchain.npmCli}" install ${PLAYGROUND_PKG} --prefix "${ROOT}"`,
       });
     }
-    spin.succeed("WordPress runtime installed");
+    spin.succeed(
+      `WordPress runtime installed${toolchain.managed ? ` (runs on Node ${toolchain.version})` : ""}`,
+    );
   }
 
   async start(opts: StartOptions): Promise<RuntimeHandle> {
     await this.ensure({ yes: true });
     const args = this.args(opts);
-    const child = spawn(process.execPath, [ENTRY, ...args], {
+    const toolchain = await resolveToolchain();
+    const child = spawn(toolchain.node, [ENTRY, ...args], {
       cwd: opts.dir,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -182,7 +199,8 @@ export class PlaygroundRuntime implements Runtime {
   async probe(opts: Omit<StartOptions, "login" | "verbose">): Promise<RuntimeProbe> {
     await this.ensure({ yes: true });
     const args = this.args({ ...opts, login: false, verbose: false });
-    const child = spawn(process.execPath, [ENTRY, ...args], {
+    const toolchain = await resolveToolchain();
+    const child = spawn(toolchain.node, [ENTRY, ...args], {
       cwd: opts.dir,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -262,19 +280,46 @@ function pipeLines(child: ReturnType<typeof spawn>, onLine: (line: string) => vo
   }
 }
 
-/** On Windows, npm and other Node-shipped tools are `.cmd` shims. */
-function winExecutable(cmd: string): string {
-  if (process.platform !== "win32") return cmd;
-  return cmd === "npm" || cmd === "npx" || cmd === "pnpm" ? `${cmd}.cmd` : cmd;
+/**
+ * The exact process that installs the runtime: a node binary running npm's own
+ * JavaScript entry. Pure, and exported so a test can assert the SHAPE — which is the
+ * only way the Windows failure can be tested from a machine that is not Windows.
+ *
+ * ⛔⛔ NEVER `npm`, NEVER `npm.cmd`, NEVER `shell: true`. `npm` is not an executable on
+ * Windows (it is a `.cmd` shim), a `.cmd` cannot be spawned without a shell since
+ * CVE-2024-27980 (`spawn EINVAL` — the owner's own crash on 0.1.1), and a shell
+ * re-parses every argument, so a cache path with a space in it stops being one
+ * argument. `node npm-cli.js` is the same on every platform. See runtime/node.ts.
+ */
+export function installInvocation(toolchain: NodeToolchain): { file: string; args: string[] } {
+  return {
+    file: toolchain.node,
+    args: [
+      toolchain.npmCli,
+      "install",
+      PLAYGROUND_PKG,
+      "--prefix",
+      ROOT,
+      "--no-audit",
+      "--no-fund",
+      "--no-package-lock",
+      "--loglevel",
+      "error",
+    ],
+  };
 }
 
-function run(cmd: string, args: string[], opts: { cwd?: string } = {}): Promise<number> {
-  return new Promise((resolveCode) => {
-    // ⛔ Never `shell: true`. It propagates the current shell's settings and
-    // variables into the child, and the only reason it was tempting is that on
-    // Windows `npm` is a `.cmd` shim that a bare `spawn` cannot resolve. Naming
-    // the shim explicitly solves that without a shell.
-    const child = spawn(winExecutable(cmd), args, {
+interface RunResult {
+  code: number;
+  stderr: string;
+  /** Set when the process could not be started at all (ENOENT, EACCES, EINVAL). */
+  error?: string;
+}
+
+function run(file: string, args: string[], opts: { cwd?: string } = {}): Promise<RunResult> {
+  return new Promise((resolveResult) => {
+    // ⛔ Never `shell: true` — see installInvocation(). `file` is always a real binary.
+    const child = spawn(file, args, {
       cwd: opts.cwd,
       stdio: ["ignore", "ignore", "pipe"],
       shell: false,
@@ -283,12 +328,12 @@ function run(cmd: string, args: string[], opts: { cwd?: string } = {}): Promise<
     child.stderr?.on("data", (d) => {
       stderr += String(d);
     });
-    child.once("error", () => resolveCode(127));
+    child.once("error", (err) => resolveResult({ code: 127, stderr, error: err.message }));
     child.once("exit", (code) => {
       if (code !== 0 && stderr.trim() && process.env["ZINNECTOR_DEBUG"]) {
         log.dim(stderr.trim());
       }
-      resolveCode(code ?? 1);
+      resolveResult({ code: code ?? 1, stderr });
     });
   });
 }

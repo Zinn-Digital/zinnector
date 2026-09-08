@@ -22,6 +22,43 @@ export interface Me {
   locale?: string;
   currency?: string;
   permissions?: string[];
+  /** Org memberships, for a PERSON. A `site_collaborator` role means "narrowed to shared sites". */
+  memberships?: { org_id: string; role: string }[];
+}
+
+/** `GET /v1/me` as the engine actually shapes it for a user session (spec `Principal`). */
+export interface PrincipalResponse {
+  user?: { id?: string; email?: string; name?: string; locale?: string };
+  memberships?: { org_id: string; role: string }[];
+  capabilities?: Record<string, boolean>;
+}
+
+export type SiteCollaboratorRole = "viewer" | "editor" | "manager";
+
+export interface SiteCollaborator {
+  id: string;
+  site_id: string;
+  user_id: string | null;
+  email: string;
+  role: SiteCollaboratorRole;
+  reason: string;
+  granted_by: string;
+  created_at: string;
+  expires_at: string | null;
+  active: boolean;
+  status: "pending" | "active" | "expired" | "revoked";
+}
+
+export interface Invitation {
+  id: string;
+  org_id: string;
+  org_name: string;
+  email: string;
+  role: string;
+  status: string;
+  expires_at: string;
+  created_at: string;
+  site_grants: { site_id: string; primary_domain: string; role: SiteCollaboratorRole }[];
 }
 
 export type SiteStatus = string;
@@ -236,4 +273,20 @@ export interface BackupEntry {
   size_mb?: number | null;
   created_at?: string;
   expires_at?: string | null;
+}
+
+/** `GET /v1/sites/{siteId}/repo/sync` — two-way sync settings, state and recent runs. */
+export interface SiteRepoSync {
+  site_id: string;
+  enabled: boolean;
+  available: boolean;
+  unavailable_reason: string | null;
+  subdir: string;
+  state: "idle" | "synced" | "conflict" | "adopt" | "error" | string;
+  branch: string;
+  repository: string | null;
+  conflict_commit: string | null;
+  last_sync_at: string | null;
+  last_sync_note: string | null;
+  runs: { id: string; direction: string; state: string; changed: number; created_at: string }[];
 }

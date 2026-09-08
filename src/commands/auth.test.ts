@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { looksLikeAPipedKey, isCollaboratorOnly, flattenMe } from "./auth.js";
+
+/**
+ * The two decisions `zinnector login` and `zinnector whoami` make before they touch a
+ * network, as pure functions — because both of them were wrong in a way no test could see
+ * until they were pulled out (D20905, D20906).
+ */
+
+const fifo = { isFIFO: () => true, isFile: () => false };
+const file = { isFIFO: () => false, isFile: () => true };
+const chardev = { isFIFO: () => false, isFile: () => false };
+
+describe("looksLikeAPipedKey", () => {
+  it("is true only when bytes are actually being handed to us", () => {
+    expect(looksLikeAPipedKey({ isTTY: false }, fifo)).toBe(true); // echo "$KEY" | zinnector login
+    expect(looksLikeAPipedKey({ isTTY: false }, file)).toBe(true); // zinnector login < key.txt
+  });
+
+  it("is FALSE for every no-terminal case that is not a key — the D20906 defect", () => {
+    // ⛔ These are the cases `!process.stdin.isTTY` got wrong: a CI step, a cron job, an ssh
+    // command, `stdin=DEVNULL`. Each was sent to the API-key path and refused, when the
+    // device flow is the thing that works without a terminal.
+    expect(looksLikeAPipedKey({ isTTY: false }, chardev)).toBe(false); // /dev/null
+    expect(looksLikeAPipedKey({ isTTY: false }, null)).toBe(false); // nothing to stat
+  });
+
+  it("is false at a terminal, whatever the stat says", () => {
+    // The interactive case: a person at a prompt gets the browser flow, never a paste prompt
+    // they did not ask for.
+    expect(looksLikeAPipedKey({ isTTY: true }, fifo)).toBe(false);
+    expect(looksLikeAPipedKey({ isTTY: true }, chardev)).toBe(false);
+  });
+});
+
+describe("flattenMe", () => {
+  it("reads the shape /v1/me actually returns, not a flat one (D20905)", () => {
+    const me = flattenMe({
+      user: { id: "u1", email: "dev@example.com", name: "Dev", locale: "en" },
+      memberships: [{ org_id: "o1", role: "site_collaborator" }],
+      capabilities: {},
+    });
+    expect(me.email).toBe("dev@example.com");
+    expect(me.memberships).toHaveLength(1);
+  });
+
+  it("survives an empty body rather than throwing", () => {
+    expect(flattenMe({}).email).toBeUndefined();
+    expect(flattenMe({}).memberships).toEqual([]);
+  });
+});
+
+describe("isCollaboratorOnly", () => {
+  it("is true only when EVERY membership is the narrowing role", () => {
+    expect(isCollaboratorOnly([{ role: "site_collaborator" }])).toBe(true);
+    expect(isCollaboratorOnly([{ role: "site_collaborator" }, { role: "owner" }])).toBe(false);
+    expect(isCollaboratorOnly([{ role: "owner" }])).toBe(false);
+  });
+
+  it("is FALSE for no memberships at all — the direction that would mislabel every API key", () => {
+    // `every()` over an empty array is true, so this case is asserted rather than assumed:
+    // the engine's own `is_restricted_principal` carries the identical guard for the identical
+    // reason, and getting it wrong here would tell an owner they are a collaborator.
+    expect(isCollaboratorOnly([])).toBe(false);
+  });
+});

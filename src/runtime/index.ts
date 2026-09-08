@@ -67,8 +67,11 @@ export interface Runtime {
   readonly label: string;
   /** Can it run right now, on this machine, as installed? */
   available(): Promise<RuntimeAvailability>;
-  /** Make it available if that is possible without the user doing anything. */
-  ensure(opts: { yes: boolean }): Promise<void>;
+  /**
+   * Make it available if that is possible without the user doing anything.
+   * `reset` discards an installed runtime first and starts from nothing.
+   */
+  ensure(opts: { yes: boolean; reset?: boolean }): Promise<void>;
   start(opts: StartOptions): Promise<RuntimeHandle>;
   /** Boot far enough to report versions, then stop. Used by `check`. */
   probe(opts: Omit<StartOptions, "login" | "verbose">): Promise<RuntimeProbe>;

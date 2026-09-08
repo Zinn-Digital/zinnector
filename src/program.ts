@@ -12,6 +12,8 @@ import { registerHosting } from "./commands/hosting.js";
 import { registerDomains } from "./commands/domains.js";
 import { registerBulk } from "./commands/bulk.js";
 import { registerAi } from "./commands/ai.js";
+import { registerShare } from "./commands/share.js";
+import { registerPull } from "./commands/pull.js";
 
 const BANNER = `
 ${pc.bold("Zinnector")} ${pc.dim("— the Zinn Digital developer CLI")}
@@ -21,14 +23,19 @@ hosting slot you are about to deploy to, and push.
 
   ${pc.dim("$")} ${pc.cyan("zinnector new my-site")}      scaffold a project
   ${pc.dim("$")} ${pc.cyan("zinnector dev")}              run it locally ${pc.dim("(no Docker required)")}
+  ${pc.dim("$")} ${pc.cyan("zinnector clone example.com")} pull a hosted site down to work on
   ${pc.dim("$")} ${pc.cyan("zinnector link")}             point it at a hosting slot
   ${pc.dim("$")} ${pc.cyan("zinnector check")}            pre-flight before you deploy
   ${pc.dim("$")} ${pc.cyan("zinnector push")}             deploy it
+
+Working on a site somebody shared with you? ${pc.cyan("zinnector login")} signs you in
+with your own account and shows only the sites you were given.
 `;
 
 const FOOTER = `
 ${pc.bold("Environment")}
   ZINNECTOR_TOKEN      an API key, instead of a stored profile
+  ZINNECTOR_ISSUER     the sign-in service ${pc.dim("(default https://auth.zinndigital.com/realms/zinn)")}
   ZINNECTOR_API        API base URL ${pc.dim("(default https://api.zinndigital.com)")}
   ZINNECTOR_DEBUG=1    print stack traces
   NO_COLOR             disable colour
@@ -60,7 +67,9 @@ export function buildProgram(): Command {
   // Account.
   registerAuth(program);
   registerSites(program);
+  registerShare(program);
   registerLink(program);
+  registerPull(program);
   registerCheck(program);
   registerPush(program);
 

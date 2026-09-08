@@ -1,0 +1,171 @@
+{
+  "$comment": [
+    "One runnable example per command, keyed by the command's full name as `zinnector --help` lists it.",
+    "`command-reference.test.ts` fails when a command exists here that has no entry, so a new command",
+    "cannot ship undocumented. `output` is what the command prints: entries whose `note` says",
+    "`captured` were pasted from a real run of this version; the rest are the exact SHAPE the",
+    "command prints (its headings, columns and messages, from the source) with example values —",
+    "your domains, ids and figures will differ. Nothing here is a screenshot of a promise."
+  ],
+  "new": {
+    "command": "zinnector new my-site",
+    "note": "captured — 0.1.2 on Linux",
+    "output": "Created my-site  ·  site\n──────────────────────────\n\n  + .gitignore\n  + README.md\n  + wp-content/mu-plugins/000-zinnector-dev.php\n  + wp-content/plugins/.gitkeep\n  + wp-content/themes/.gitkeep\n  + zinnector.json\n\n  php        8.3\n  wordpress  latest\n  runtime    playground\n\n→ run it:\n    cd my-site\n    zinnector dev\n\n→ then, when you have a hosting slot:\n    zinnector link     # point it at a site\n    zinnector check    # pre-flight before you push\n    zinnector push"
+  },
+  "dev": {
+    "command": "cd my-site\nzinnector dev",
+    "note": "captured — 0.1.2. The first run asks once to download the WordPress runtime (~570 MB); pass --yes to skip the question",
+    "output": "my-site  ·  WordPress Playground (WASM, no Docker)\n───────────────────────────────────────────────────\n\n  serving    a WordPress project\n  from       /home/you/my-site\n  php        8.3\n  wordpress  latest\n\n✔ running at http://127.0.0.1:9400\n  admin: http://127.0.0.1:9400/wp-admin  (already signed in)\n\n  Ctrl-C to stop"
+  },
+  "login": {
+    "command": "zinnector login",
+    "note": "the key is typed at the prompt, never on the command line. In CI, pipe it: echo \"$ZINN_API_KEY\" | zinnector login --profile ci",
+    "output": "Sign in to Zinn Digital  ·  https://api.zinndigital.com\n────────────────────────────────────────────────────\n\n  API key: ••••••••••••••••••••••••••••\n\n✔ signed in as you@example.com (Acme Ltd) — profile “default”\n→ next: zinnector sites"
+  },
+  "logout": {
+    "command": "zinnector logout",
+    "output": "✔ signed out of profile “default”"
+  },
+  "whoami": {
+    "command": "zinnector whoami --scopes",
+    "output": "Signed in  ·  https://api.zinndigital.com\n─────────────────────────────────────────\n\n  key           zdk_live_…3f9a\n  organisation  Acme Ltd\n  profile       default\n\n  · sites.read\n  · sites.deploy\n  · dns.manage"
+  },
+  "sites": {
+    "command": "zinnector sites",
+    "output": "Sites  ·  2\n───────────\n\n  domain        status   php      target  id\n  example.com   active   php 8.3  fleet   01a03f39-730a-7dc4-84b0-5d4f7582dd04\n  shop.test     active   php 8.2  fleet   01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77"
+  },
+  "status": {
+    "command": "zinnector status example.com",
+    "output": "example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n────────────────────────────────────────────────────\n\n  status        active\n  product line  mainstream\n  stack         wordpress\n\n● PHP\n  version   8.3\n  applied   yes\n\n● Quota\n  disk      412 MB of 10 GB\n  files     18,204 of 250,000\n\n● Deploy\n  repository  acme/example-site (main)\n  last        2 hours ago — success"
+  },
+  "link": {
+    "command": "zinnector link example.com --repo acme/example-site --branch main",
+    "output": "✔ this project deploys to example.com (01a03f39-730a-7dc4-84b0-5d4f7582dd04)\n  written to zinnector.json — commit it so everyone deploys to the same slot\n✔ the platform will deploy acme/example-site (main)\n→ next: zinnector check"
+  },
+  "check": {
+    "command": "zinnector check",
+    "note": "captured from a real run against a slot on PHP 7.4 — the whole point of the command",
+    "output": "Pre-flight — example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n──────────────────────────────────────────────────────────────────\n\n  local   php 8.3   1,284 files, 12.4 MB\n  slot    php 7.4.33   target fleet\n  local php is the version DECLARED in zinnector.json — run with --probe to measure it\n\n  ✖ high      php 8.3 locally, 7.4 on the slot\n      You built against PHP 8.3, which is newer than the PHP 7.4 the\n      slot runs. Code that uses syntax or functions added after the\n      slot's version will fatal at runtime, not at deploy time.\n      try zinnector php 8.3\n\n  ⚠ warn      the slot runs php 7.4, which is past end of life\n      try zinnector php --list\n\n  ? unknown   local php extensions could not be enumerated\n      try zinnector dev --once\n\n  5 passed  ·  3 to look at  ·  2 could not be checked\n\n  none of this blocks a deploy — zinnector push --force proceeds anyway"
+  },
+  "push": {
+    "command": "zinnector push",
+    "output": "Deploy to example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n───────────────────────────────────────────────────────────────\n\n✔ pre-flight: 8 passed  ·  0 to look at  ·  2 could not be checked\n→ pushing main (4f1c2a9b add the contact form)\n✔ pushed\n● deploy 7c0e… started — watching\n✔ deployed 4f1c2a9b in 48s\n\n  status    success\n  commit    4f1c2a9b\n  url       https://example.com"
+  },
+  "deploy": {
+    "command": "zinnector deploy example.com",
+    "output": "Redeploy example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n───────────────────────────────────────────────────────────────\n\n● deploy 7c0e… started — watching\n✔ deployed 4f1c2a9b in 41s"
+  },
+  "deploys": {
+    "command": "zinnector deploys example.com",
+    "output": "Deploys — example.com  ·  3\n───────────────────────────\n\n  status   commit    branch  trigger  started        message\n  success  4f1c2a9b  main    cli      2 hours ago    add the contact form\n  success  b21d70e4  main    push     yesterday      fix footer links\n  failed   9e8a0c13  main    push     3 days ago     build: composer install exited 1"
+  },
+  "php": {
+    "command": "zinnector php 8.3 --site example.com",
+    "note": "with no version it shows the current one; --list shows what the platform offers for this site's product line",
+    "output": "PHP — example.com\n─────────────────\n\n  version   7.4  →  8.3\n  applied   the machine will confirm shortly\n\n  switch example.com to php 8.3? [y/N] y\n✔ php 8.3 requested\n⚠ recorded, but the machine has not confirmed it yet"
+  },
+  "quota": {
+    "command": "zinnector quota example.com",
+    "output": "Quota — example.com\n───────────────────\n\n  disk      412 MB of 10 GB   (4%)\n  files     18,204 of 250,000 (7%)\n  database  38 MB of 1 GB     (4%)"
+  },
+  "db": {
+    "command": "zinnector db example.com",
+    "note": "the phpMyAdmin and file-manager links are single-use and expire; do not paste them anywhere",
+    "output": "Database — example.com\n──────────────────────\n\n  engine      mariadb 10.11\n  size        38 MB\n  phpmyadmin  https://…/pma/sso?token=… (single use)\n  files       https://…/files/sso?token=… (single use)"
+  },
+  "logs": {
+    "command": "zinnector logs example.com --error",
+    "note": "--access for the access log, --build for the last deploy's build log; with no flag both site logs are shown",
+    "output": "Error log — example.com\n───────────────────────\n[06-Sep-2026 10:12:44 UTC] PHP Warning:  Undefined variable $x in /wp-content/plugins/my-plugin/my-plugin.php on line 12"
+  },
+  "wp": {
+    "command": "zinnector wp plugin list --site example.com",
+    "note": "the allow-list is served by the platform — zinnector wp --commands prints it",
+    "output": "+-----------------+----------+--------+---------+\n| name            | status   | update | version |\n+-----------------+----------+--------+---------+\n| my-plugin       | active   | none   | 1.0.0   |\n| zinn-cache      | active   | none   | 2.4.1   |\n+-----------------+----------+--------+---------+"
+  },
+  "backup": {
+    "command": "zinnector backup list example.com",
+    "note": "`backup` on its own prints its subcommands; see `backup list` and `backup now` below"
+  },
+  "backup list": {
+    "command": "zinnector backup list example.com",
+    "output": "Backups — example.com  ·  3\n───────────────────────────\n\n  status     taken          size    id\n  complete   today 03:00    412 MB  bk_01a0…\n  complete   yesterday      410 MB  bk_019f…\n  complete   2 days ago     409 MB  bk_019e…\n\n  retention  30 days\n  off-site   yes"
+  },
+  "backup now": {
+    "command": "zinnector backup now example.com",
+    "output": "✔ backup started — zinnector backup list example.com shows it when it completes"
+  },
+  "domains": {
+    "command": "zinnector domains",
+    "output": "Domains  ·  2\n─────────────\n\n  domain        status   registrar  renewal  expires\n  example.com   active   zinn       auto     2027-03-14\n  shop.test     active   external   —        —"
+  },
+  "dns": {
+    "command": "zinnector dns list example.com",
+    "note": "`dns` on its own prints its subcommands; see `dns list`, `dns add` and `dns rm` below"
+  },
+  "dns list": {
+    "command": "zinnector dns list example.com",
+    "output": "DNS — example.com  ·  4 records\n───────────────────────────────\n\n  type  name   value            ttl\n  A     @      203.0.113.10     300   rec_7f…\n  A     www    203.0.113.10     300   rec_80…\n  MX    @      10 mail.example.com  3600  rec_81…\n  TXT   @      \"v=spf1 -all\"    3600  rec_82…"
+  },
+  "dns add": {
+    "command": "zinnector dns add example.com TXT _acme \"token\" --ttl 300",
+    "note": "the record is shown and confirmed before it is written; pass --yes to skip the question",
+    "output": "Add a DNS record to example.com\n───────────────────────────────\n\n  type   TXT\n  name   _acme\n  value  \"token\"\n  ttl    300\n\n  create it? [y/N] y\n✔ created TXT _acme"
+  },
+  "dns rm": {
+    "command": "zinnector dns rm example.com rec_7f3a",
+    "output": "⚠ deleting A @ 203.0.113.10 from example.com\n  delete it? [y/N] y\n✔ deleted"
+  },
+  "mail": {
+    "command": "zinnector mail",
+    "output": "Mail services  ·  1\n───────────────────\n\n  domain        status   provider  mailboxes  dns\n  example.com   active   zinn      3          ok"
+  },
+  "bulk": {
+    "command": "zinnector bulk cache_purge --all",
+    "note": "one call to the platform for the whole selection, not one per site; the selection is shown and confirmed first",
+    "output": "Bulk cache_purge  ·  2 sites\n────────────────────────────\n  · example.com\n  · shop.test\n\n  run cache_purge on 2 sites? [y/N] y\n✔ cache_purge queued for 2 sites"
+  },
+  "ai": {
+    "command": "zinnector ai \"why is my deploy failing?\"",
+    "note": "runs on the platform against your own account; from inside a project it sends the project's shape and site id, never file contents",
+    "output": "Zinn Digital assistant\n──────────────────────\n\nYour last deploy of example.com failed at the build step: `composer install` exited 1 because\n`vendor/` is committed alongside a lock file that no longer matches it. Remove `vendor/` from\nthe repository or run `composer update` and commit the new lock file, then `zinnector push`."
+  },
+  "share": {
+    "command": "zinnector share example.com dev@agency.test --role editor --reason \"rebuild the checkout\"",
+    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "Shared example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n────────────────────────────────────────────────────────────\n\n✔ invited dev@agency.test as editor\n  They have no account yet, so an invitation has been emailed. Until they\n  sign in and accept it they can see nothing; the moment they do, the site is theirs.\n\n→ what they do next, on their own machine:\n    npm i -g zinnector && zinnector login   # sign in as themselves\n    zinnector clone example.com   # pull the files down\n"
+  },
+  "collaborators": {
+    "command": "zinnector collaborators example.com",
+    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "Access to example.com  ·  2\n────────────────────────────\n\n  who               role    status                      ends              why                   grant\n  dev@agency.test   editor  invited — not yet accepted  —                 rebuild the checkout  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77\n  ana@studio.test   viewer  active                      until 2026-12-31  quarterly audit       01a03f39-af52-7e19-93c1-6b0d2a7c4e11\n"
+  },
+  "unshare": {
+    "command": "zinnector unshare example.com dev@agency.test --yes",
+    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "✔ withdrew the invitation to dev@agency.test\n"
+  },
+  "invitations": {
+    "command": "zinnector invitations",
+    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`",
+    "output": "Invitations  ·  1\n──────────────────\n\n  Acme Ltd has shared example.com with you as editor  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77\n\n→ accept one: zinnector invitations accept <id>\n"
+  },
+  "invitations list": {
+    "command": "zinnector invitations list",
+    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "Invitations  ·  1\n──────────────────\n\n  Acme Ltd has shared example.com with you as editor  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77\n\n→ accept one: zinnector invitations accept <id>\n"
+  },
+  "invitations accept": {
+    "command": "zinnector invitations accept 01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77",
+    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "✔ you now have access to example.com\n"
+  },
+  "pull": {
+    "command": "zinnector pull",
+    "output": "Pull example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n─────────────────────────────────────────────────────────────\n\n● via git — the site syncs to its own repository and this is a clone of it\n✔ fast-forwarded 3 commits 4f1c2a9b → 9d2e7c14\n\n● not synced, and why\n  ✖ database                     the local playground has its own; the site's is not copied\n  ✖ offloaded media              objects in storage are not in the site's files\n  ✖ anything outside the repository  only wp-content syncs\n\n→ next: zinnector dev"
+  },
+  "clone": {
+    "command": "zinnector clone client.example.com",
+    "output": "Clone client.example.com  ·  client.example.com\n──────────────────────────────────────────────────────\n\n✔ wrote client.example.com/zinnector.json (php 8.3, wordpress 6.7.1)\n● via backup — the site does not sync to a repository\n✔ downloaded 214 MB and extracted wp-content\n\n● not synced, and why\n  ✖ database                     the local playground has its own; the site's is not copied\n  ✖ offloaded media              objects in storage are not in the site's files\n  ✖ wp-config.php                holds the live database credentials (--live-config to write it)\n  ✖ WordPress core               the runtime supplies the version the slot runs (--full to take it)\n\n→ next: zinnector dev\n\n→ run it:\n    cd client.example.com\n    zinnector dev"
+  }
+}

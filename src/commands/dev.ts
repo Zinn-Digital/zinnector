@@ -33,6 +33,7 @@ export function registerDev(program: Command): void {
     .option("--no-login", "do not log in automatically")
     .option("--once", "boot, report what is running, then stop")
     .option("--yes", "install the local runtime without asking")
+    .option("--reset-runtime", "delete the installed runtime and install it again")
     .option("-v, --verbose", "show the runtime's own output")
     .action(
       async (opts: {
@@ -43,6 +44,7 @@ export function registerDev(program: Command): void {
         login: boolean;
         once?: boolean;
         yes?: boolean;
+        resetRuntime?: boolean;
         verbose?: boolean;
       }) => {
         const project = findProject();
@@ -82,7 +84,7 @@ export function registerDev(program: Command): void {
             remedy: availability.remedy ?? "zinnector dev --runtime playground",
           });
         }
-        await runtime.ensure({ yes: Boolean(opts.yes) });
+        await runtime.ensure({ yes: Boolean(opts.yes), reset: Boolean(opts.resetRuntime) });
 
         heading(project?.file.name ?? detected.description, runtime.label);
         log.plain("");
