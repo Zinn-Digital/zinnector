@@ -154,8 +154,20 @@ export function resolveCredentials(profileName?: string): Credentials {
     }
     throw new ZinnectorError({
       message: "you are not signed in",
+      // ⛔⛔ THIS SENTENCE USED TO ASSERT THAT AN API KEY IS *THE* MECHANISM (D22515), and it
+      // was worst for the one person this CLI's per-site features exist for. An invited
+      // collaborator has **no organisation** and cannot create an org API key, so it sent them
+      // to a dashboard page they cannot use — while `loginAsPerson`, a full device flow built
+      // for exactly that person, sat one line below as a bare `zinnector login`. `login`'s own
+      // description has always put the browser first; this inverted it.
+      //
+      // ⭐ It is a §2.24 docstring one layer further out: written from the author's intent and
+      // read by somebody with no source tree. It misled the lane that wrote the per-site
+      // access feature, WITH the source open — which is the strongest evidence available that
+      // it would mislead a customer. Order is the whole fix: the thing most readers need is
+      // first, and the key is named as the exception it is.
       detail:
-        "Zinnector talks to the Zinn Digital API with a per-org API key. Create one under Settings → API keys in the dashboard, then sign in — the key is read from a prompt, never from the command line.",
+        "Sign in with your own account and Zinnector opens a browser for you — it works over SSH too, and it is what to use if a site has been shared with you. A per-organisation API key is the other way in, for CI and shared machines; it is read from a prompt or stdin, never from the command line.",
       remedy: "zinnector login",
     });
   }

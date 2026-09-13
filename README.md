@@ -881,6 +881,199 @@ Clone client.example.com  ·  client.example.com
 ```
 
 
+### `zinnector sync`
+
+Two-way sync between a site's live files and its repository.
+
+```text
+zinnector sync [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector sync --help
+```
+
+**What you see** — with no subcommand, `zinnector sync <site>` is `sync status`
+
+```text
+Usage: zinnector sync [options] [command]
+
+two-way sync between a site's live files and its repository
+
+  site → repository   zinnector sync run   commits the live files and pushes the branch
+  repository → site   zinnector push       builds the branch and publishes it
+```
+
+#### `zinnector sync status`
+
+Where two-way sync stands, and its last runs.
+
+```text
+zinnector sync status [options] [site]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `site` | no |  |
+
+| option | what it does | default |
+|---|---|---|
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector sync status example.com
+```
+
+**What you see** — captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values
+
+```text
+Two-way sync — example.com
+──────────────────────────
+
+repository   acme/example-site (main)
+available    yes
+sync         on
+state        synced
+last sync    2026-09-12T22:51:41.539832Z
+note         Started from acme/example-site@main.
+
+run        files       commit         when
+synced     2 changed   da85d73cef5f   2026-09-12T22:52:10.117301Z
+```
+
+#### `zinnector sync on`
+
+Turn two-way sync on (pushes nothing by itself).
+
+```text
+zinnector sync on [options] [site]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `site` | no |  |
+
+| option | what it does | default |
+|---|---|---|
+| `--subdir <path>` | only sync this subdirectory of the site |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector sync on example.com
+```
+
+**What you see** — needs a repository connected on your own GitHub account; it pushes nothing by itself
+
+```text
+✔ two-way sync is on
+
+Two-way sync — example.com
+…
+→ next: zinnector sync run
+```
+
+#### `zinnector sync off`
+
+Turn two-way sync off.
+
+```text
+zinnector sync off [options] [site]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `site` | no |  |
+
+| option | what it does | default |
+|---|---|---|
+| `--subdir <path>` | only sync this subdirectory of the site |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector sync off example.com
+```
+
+**What you see**
+
+```text
+✔ two-way sync is off
+```
+
+#### `zinnector sync run`
+
+Commit the site's live files to its repository now.
+
+```text
+zinnector sync run [options] [site]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `site` | no |  |
+
+| option | what it does | default |
+|---|---|---|
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector sync run example.com
+```
+
+**What you see** — captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values. A run the repository has moved past is HELD instead: nothing is pushed or overwritten, the command exits 1 and names the next step
+
+```text
+✔ committed 2 changed files da85d73cef5f
+
+Two-way sync — example.com
+…
+→ next: git pull in your clone
+```
+
+#### `zinnector sync resolve`
+
+Clear a held sync by choosing which side wins.
+
+```text
+zinnector sync resolve [options] [site]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `site` | no |  |
+
+| option | what it does | default |
+|---|---|---|
+| `--keep <side>` | site (commit the site on top) or repository (discard the site's unsynced changes) |  |
+| `--yes` | do not ask |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector sync resolve example.com --keep repository --yes
+```
+
+**What you see** — captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values. Without --yes it asks first, and refuses outright when there is no terminal to ask in
+
+```text
+✔ kept the repository
+
+Two-way sync — example.com
+…
+state        synced
+```
+
+
 ### `zinnector check`
 
 Compare this project against the slot you are about to deploy to.
@@ -1181,7 +1374,7 @@ zinnector logs [options] [site]
 zinnector logs example.com --error
 ```
 
-**What you see** — --access for the access log, --build for the last deploy's build log; with no flag both site logs are shown
+**What you see** — --access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty
 
 ```text
 Error log — example.com
@@ -1565,6 +1758,27 @@ the repository or run `composer update` and commit the new lock file, then `zinn
 ```
 
 
+### `zinnector mcp`
+
+Run a stdio bridge to the hosted MCP server — for Claude Desktop and other local-only clients.
+
+```text
+zinnector mcp [options]
+```
+
+**Example**
+
+```bash
+ZINN_MCP_TOKEN=zmcp_live_… zinnector mcp
+```
+
+**What you see** — started BY an AI client such as Claude Desktop, never by hand — it speaks MCP on stdin and stdout. Proven from Claude Code 2.1.270 against the live server on 2026-09-12
+
+```text
+zinnector 0.1.4: MCP bridge to https://api.zinndigital.com/v1/mcp
+```
+
+
 <!-- command-reference:end -->
 
 <!-- Feature sections: add one `##` per feature below this line, above "Scripting and CI". -->
@@ -1750,10 +1964,10 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.3**, MIT-licensed, requiring
+currently **v0.1.4**, MIT-licensed, requiring
 Node `>=24.18.1`.
 
-It ships 13 command groups: `ai`, `auth`, `bulk`, `check`, `dev`, `domains`, `hosting`, `link`, `new`, `pull`, `push`, `share`, `sites`.
+It ships 15 command groups: `ai`, `auth`, `bulk`, `check`, `dev`, `domains`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
 
 Issues and pull requests are welcome here. The CLI is built on the public
 [Zinn Digital API](https://zinndigital.com/developers); nothing in it needs access to

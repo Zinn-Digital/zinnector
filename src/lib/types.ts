@@ -205,6 +205,9 @@ export interface SiteWebLogs {
   error: string;
   truncated: boolean;
   unreadable: boolean;
+  /** Per-stream readability (W43-54). Absent on an older API — treat as true. */
+  access_available?: boolean;
+  error_available?: boolean;
 }
 
 export interface SiteSshKey {
@@ -288,5 +291,12 @@ export interface SiteRepoSync {
   conflict_commit: string | null;
   last_sync_at: string | null;
   last_sync_note: string | null;
-  runs: { id: string; direction: string; state: string; changed: number; created_at: string }[];
+  runs: {
+    id: string;
+    direction: string;
+    state: string;
+    changed: number;
+    commit?: string | null;
+    created_at: string;
+  }[];
 }

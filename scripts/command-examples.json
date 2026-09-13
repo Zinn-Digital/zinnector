@@ -75,7 +75,7 @@
   },
   "logs": {
     "command": "zinnector logs example.com --error",
-    "note": "--access for the access log, --build for the last deploy's build log; with no flag both site logs are shown",
+    "note": "--access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty",
     "output": "Error log — example.com\n───────────────────────\n[06-Sep-2026 10:12:44 UTC] PHP Warning:  Undefined variable $x in /wp-content/plugins/my-plugin/my-plugin.php on line 12"
   },
   "wp": {
@@ -167,5 +167,39 @@
   "clone": {
     "command": "zinnector clone client.example.com",
     "output": "Clone client.example.com  ·  client.example.com\n──────────────────────────────────────────────────────\n\n✔ wrote client.example.com/zinnector.json (php 8.3, wordpress 6.7.1)\n● via backup — the site does not sync to a repository\n✔ downloaded 214 MB and extracted wp-content\n\n● not synced, and why\n  ✖ database                     the local playground has its own; the site's is not copied\n  ✖ offloaded media              objects in storage are not in the site's files\n  ✖ wp-config.php                holds the live database credentials (--live-config to write it)\n  ✖ WordPress core               the runtime supplies the version the slot runs (--full to take it)\n\n→ next: zinnector dev\n\n→ run it:\n    cd client.example.com\n    zinnector dev"
+  },
+  "sync": {
+    "command": "zinnector sync --help",
+    "note": "with no subcommand, `zinnector sync <site>` is `sync status`",
+    "output": "Usage: zinnector sync [options] [command]\n\ntwo-way sync between a site's live files and its repository\n\n  site → repository   zinnector sync run   commits the live files and pushes the branch\n  repository → site   zinnector push       builds the branch and publishes it"
+  },
+  "sync status": {
+    "command": "zinnector sync status example.com",
+    "note": "captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values",
+    "output": "Two-way sync — example.com\n──────────────────────────\n\nrepository   acme/example-site (main)\navailable    yes\nsync         on\nstate        synced\nlast sync    2026-09-12T22:51:41.539832Z\nnote         Started from acme/example-site@main.\n\nrun        files       commit         when\nsynced     2 changed   da85d73cef5f   2026-09-12T22:52:10.117301Z"
+  },
+  "sync on": {
+    "command": "zinnector sync on example.com",
+    "note": "needs a repository connected on your own GitHub account; it pushes nothing by itself",
+    "output": "✔ two-way sync is on\n\nTwo-way sync — example.com\n…\n→ next: zinnector sync run"
+  },
+  "sync off": {
+    "command": "zinnector sync off example.com",
+    "output": "✔ two-way sync is off"
+  },
+  "sync run": {
+    "command": "zinnector sync run example.com",
+    "note": "captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values. A run the repository has moved past is HELD instead: nothing is pushed or overwritten, the command exits 1 and names the next step",
+    "output": "✔ committed 2 changed files da85d73cef5f\n\nTwo-way sync — example.com\n…\n→ next: git pull in your clone"
+  },
+  "sync resolve": {
+    "command": "zinnector sync resolve example.com --keep repository --yes",
+    "note": "captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values. Without --yes it asks first, and refuses outright when there is no terminal to ask in",
+    "output": "✔ kept the repository\n\nTwo-way sync — example.com\n…\nstate        synced"
+  },
+  "mcp": {
+    "command": "ZINN_MCP_TOKEN=zmcp_live_… zinnector mcp",
+    "note": "started BY an AI client such as Claude Desktop, never by hand — it speaks MCP on stdin and stdout. Proven from Claude Code 2.1.270 against the live server on 2026-09-12",
+    "output": "zinnector 0.1.4: MCP bridge to https://api.zinndigital.com/v1/mcp"
   }
 }

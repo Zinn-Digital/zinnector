@@ -170,22 +170,34 @@ Works for a site an owner shared with you: sign in with ${pc.cyan("zinnector log
           mkdirSync(dir, { recursive: true });
         }
 
-        const wp = await api.get<SiteWordPress>(`/v1/sites/${site.id}/wordpress`).catch(() => null);
+        // ⛔ W43-54 (D25032): this wrote `php 8.3, wordpress latest` for EVERY site — measured
+        // on a static site, whose zinnector.json then told `dev` and `check` to treat plain
+        // HTML as a WordPress install. Only a WordPress site gets the WordPress fields.
+        const isWordPress = isWordPressSite(site);
+        const wp = isWordPress
+          ? await api.get<SiteWordPress>(`/v1/sites/${site.id}/wordpress`).catch(() => null)
+          : null;
         const file: ProjectFile = {
           $schema: "https://zinndigital.com/schema/zinnector.json",
           name,
           site: site.id,
-          php: site.php_version || "8.3",
-          wordpress: wp?.version && /^\d/.test(wp.version) ? wp.version : "latest",
-          runtime: "playground",
-          port: 9400,
+          ...(isWordPress
+            ? {
+                php: site.php_version || "8.3",
+                wordpress: wp?.version && /^\d/.test(wp.version) ? wp.version : "latest",
+                runtime: "playground" as const,
+                port: 9400,
+              }
+            : site.php_version
+              ? { php: site.php_version }
+              : {}),
         };
-        const path = writeProject(dir, file);
-        ensureGitignore(dir);
-        log.ok(`wrote ${pc.dim(path)} ${pc.dim(`(php ${file.php}, wordpress ${file.wordpress})`)}`);
-
-        const loaded: LoadedProject = { path, dir, file };
-        await pull(api, site, dir, loaded, {
+        // ⛔⛔ W43-54 (D25034): the project file and .gitignore used to be written HERE, before
+        // the pull — so on the git seam the fresh clone was dirty with two files `clone` had
+        // just created, and `pullViaGit` refused it ("your working copy has uncommitted
+        // changes"). Every git-seam clone ended in that refusal; measured on production
+        // 2026-09-12. They are written after the pull now, when there is nothing left to refuse.
+        await pull(api, site, dir, null, {
           via: wantGit ? "git" : "backup",
           fresh: opts.fresh,
           maxAge: "24",
@@ -194,11 +206,16 @@ Works for a site an owner shared with you: sign in with ${pc.cyan("zinnector log
           liveConfig: opts.liveConfig,
           yes: true,
         });
+        const path = writeProject(dir, file);
+        ensureGitignore(dir);
+        log.ok(
+          `wrote ${pc.dim(path)} ${pc.dim(isWordPress ? `(php ${file.php}, wordpress ${file.wordpress})` : `(${site.stack_type || "site"})`)}`,
+        );
 
         log.plain("");
-        log.step("run it:");
+        log.step(isWordPress ? "run it:" : "work on it:");
         log.plain(`    ${pc.cyan(`cd ${name}`)}`);
-        log.plain(`    ${pc.cyan("zinnector dev")}`);
+        log.plain(`    ${pc.cyan(isWordPress ? "zinnector dev" : "zinnector push")}`);
         log.plain("");
       },
     );
@@ -245,7 +262,7 @@ async function pull(
       throw new ZinnectorError({
         message: "this site has no repository to pull from",
         detail: "`--via git` needs a connected repository with two-way sync on.",
-        remedy: `zinnector pull ${site.id} --via backup`,
+        remedy: `zinnector link --repo owner/name && zinnector sync on ${site.id}`,
       });
     }
     await pullViaGit(api, site, repo, sync, dir, opts);
@@ -255,16 +272,23 @@ async function pull(
 
   // Record what the slot runs, so `zinnector dev` and `zinnector check` match it.
   if (project) {
-    const wp = await api.get<SiteWordPress>(`/v1/sites/${site.id}/wordpress`).catch(() => null);
+    const isWordPress = isWordPressSite(site);
+    const wp = isWordPress
+      ? await api.get<SiteWordPress>(`/v1/sites/${site.id}/wordpress`).catch(() => null)
+      : null;
     const next: ProjectFile = {
       ...project.file,
       site: site.id,
       php: site.php_version || project.file.php,
-      wordpress: wp?.version && /^\d/.test(wp.version) ? wp.version : project.file.wordpress,
+      ...(isWordPress
+        ? { wordpress: wp?.version && /^\d/.test(wp.version) ? wp.version : project.file.wordpress }
+        : {}),
     };
     if (JSON.stringify(next) !== JSON.stringify(project.file) && !opts.dryRun) {
       writeProject(project.dir, next);
-      log.dim(`  zinnector.json now records php ${next.php}, wordpress ${next.wordpress}`);
+      log.dim(
+        `  zinnector.json now records ${next.wordpress ? `php ${next.php}, wordpress ${next.wordpress}` : `php ${next.php ?? "—"}`}`,
+      );
     }
   }
 }
@@ -316,13 +340,10 @@ async function pullViaGit(
       log.dim(`    repository commit  ${after.conflict_commit.slice(0, 12)}`);
     if (after.last_sync_note) log.dim(`    ${after.last_sync_note}`);
     log.plain("");
-    log.dim(
-      "  Neither side is overwritten by this tool. Choose which one wins on the site's Deploy",
-    );
-    log.dim("  tab (Two-way sync → keep the site / keep the repository), then run pull again.");
+    log.dim("  Neither side is overwritten by this tool. Choose which one wins, then pull again.");
     throw new ZinnectorError({
       message: "two-way sync is waiting for a decision",
-      remedy: "open the site's Deploy tab in the dashboard",
+      remedy: `zinnector sync resolve ${site.id} --keep site   # or --keep repository`,
     });
   }
   if (after.state === "error") {
@@ -385,7 +406,7 @@ async function pullViaGit(
       `fast-forwarded ${count} commit${count === "1" ? "" : "s"} ${pc.dim(`${before.slice(0, 8)} → ${head.slice(0, 8)}`)}`,
     );
   }
-  notSynced({ seam: "git", subdir: sync.subdir });
+  notSynced({ seam: "git", subdir: sync.subdir, wordpress: isWordPressSite(site) });
 }
 
 /* ── the backup seam ──────────────────────────────────────────────────────── */
@@ -410,6 +431,19 @@ async function pullViaBackup(
     throw new ZinnectorError({
       message: `“${opts.maxAge}” is not a number of hours`,
       remedy: "zinnector pull --max-age 24",
+    });
+  }
+
+  // ⛔ W43-54 (D25032): the backup seam extracts `wp-content`, so for any other kind of site it
+  // downloaded an archive and then refused it ("the archive holds no wp-content tree") — a
+  // spent backup and a dead end. For those sites the git seam is the way down, and the
+  // command that switches it on now exists.
+  if (!isWordPressSite(site)) {
+    throw new ZinnectorError({
+      message: `${site.primary_domain || site.name} is a ${site.stack_type || "non-WordPress"} site, so there is no wp-content to take from a backup`,
+      detail:
+        "Pull a site like this through its repository: connect one, turn two-way sync on, and pull again — the platform commits the live files and your clone fast-forwards.",
+      remedy: `zinnector sync on ${site.id} && zinnector pull ${site.id} --via git`,
     });
   }
 
@@ -514,7 +548,7 @@ async function pullViaBackup(
   );
   ensureGitignore(dir);
   report(plan);
-  notSynced({ seam: "backup", subdir: "", plan });
+  notSynced({ seam: "backup", subdir: "", plan, wordpress: true });
   log.dim(`  the archive is cached at ${archive}; delete .zinnector/ whenever you like`);
 }
 
@@ -659,13 +693,20 @@ function report(plan: ArchivePlan): void {
 /**
  * The same list on every run, whichever seam — so nobody reads "pulled" as "copied".
  */
-function notSynced(info: { seam: Seam; subdir: string; plan?: ArchivePlan }): void {
+function notSynced(info: {
+  seam: Seam;
+  subdir: string;
+  plan?: ArchivePlan;
+  wordpress: boolean;
+}): void {
   log.plain("");
   log.info(pc.bold("not synced, and why"));
-  const rows: [string, string][] = [
-    ["database", "the local playground has its own; the site's is not copied"],
-    ["offloaded media", "objects in storage are not in the site's files"],
-  ];
+  const rows: [string, string][] = info.wordpress
+    ? [
+        ["database", "the local playground has its own; the site's is not copied"],
+        ["offloaded media", "objects in storage are not in the site's files"],
+      ]
+    : [["databases", "a site's database is never copied into its repository"]];
   if (info.seam === "backup") {
     rows.push(["wp-config.php", "holds the live database credentials (--live-config to write it)"]);
     if (
@@ -686,7 +727,9 @@ function notSynced(info: { seam: Seam; subdir: string; plan?: ArchivePlan }): vo
   }
   for (const [what, why] of rows) log.plain(`  ${pc.dim("✖")} ${what.padEnd(28)} ${pc.dim(why)}`);
   log.plain("");
-  log.step(`next: ${pc.cyan("zinnector dev")}`);
+  log.step(
+    `next: ${pc.cyan(info.wordpress ? "zinnector dev" : "edit, commit, then zinnector push")}`,
+  );
 }
 
 /* ── small helpers ────────────────────────────────────────────────────────── */
@@ -695,6 +738,11 @@ function cloneUrl(repo: SiteRepo): string {
   return repo.provider === "gitlab"
     ? `https://gitlab.com/${repo.full_name}.git`
     : `https://github.com/${repo.full_name}.git`;
+}
+
+/** A site whose files are a WordPress install — the only shape the backup seam understands. */
+export function isWordPressSite(site: Pick<Site, "stack_type">): boolean {
+  return (site.stack_type || "wordpress") === "wordpress";
 }
 
 export function safeDirName(name: string): string {

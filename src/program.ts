@@ -14,6 +14,8 @@ import { registerBulk } from "./commands/bulk.js";
 import { registerAi } from "./commands/ai.js";
 import { registerShare } from "./commands/share.js";
 import { registerPull } from "./commands/pull.js";
+import { registerSync } from "./commands/sync.js";
+import { registerMcp } from "./commands/mcp.js";
 
 const BANNER = `
 ${pc.bold("Zinnector")} ${pc.dim("— the Zinn Digital developer CLI")}
@@ -70,6 +72,7 @@ export function buildProgram(): Command {
   registerShare(program);
   registerLink(program);
   registerPull(program);
+  registerSync(program);
   registerCheck(program);
   registerPush(program);
 
@@ -78,6 +81,7 @@ export function buildProgram(): Command {
   registerDomains(program);
   registerBulk(program);
   registerAi(program);
+  registerMcp(program);
 
   return program;
 }

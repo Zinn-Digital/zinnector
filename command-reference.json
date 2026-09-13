@@ -1,5 +1,5 @@
 {
-  "version": "0.1.3",
+  "version": "0.1.4",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -533,6 +533,160 @@
       }
     },
     {
+      "name": "sync",
+      "usage": "zinnector sync [options] [command]",
+      "description": "two-way sync between a site's live files and its repository",
+      "arguments": [],
+      "options": [],
+      "subcommands": [
+        {
+          "name": "sync status",
+          "usage": "zinnector sync status [options] [site]",
+          "description": "where two-way sync stands, and its last runs",
+          "arguments": [
+            {
+              "name": "site",
+              "required": false,
+              "variadic": false,
+              "description": ""
+            }
+          ],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector sync status example.com",
+            "note": "captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values",
+            "output": "Two-way sync — example.com\n──────────────────────────\n\nrepository   acme/example-site (main)\navailable    yes\nsync         on\nstate        synced\nlast sync    2026-09-12T22:51:41.539832Z\nnote         Started from acme/example-site@main.\n\nrun        files       commit         when\nsynced     2 changed   da85d73cef5f   2026-09-12T22:52:10.117301Z"
+          }
+        },
+        {
+          "name": "sync on",
+          "usage": "zinnector sync on [options] [site]",
+          "description": "turn two-way sync on (pushes nothing by itself)",
+          "arguments": [
+            {
+              "name": "site",
+              "required": false,
+              "variadic": false,
+              "description": ""
+            }
+          ],
+          "options": [
+            {
+              "flags": "--subdir <path>",
+              "description": "only sync this subdirectory of the site"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector sync on example.com",
+            "note": "needs a repository connected on your own GitHub account; it pushes nothing by itself",
+            "output": "✔ two-way sync is on\n\nTwo-way sync — example.com\n…\n→ next: zinnector sync run"
+          }
+        },
+        {
+          "name": "sync off",
+          "usage": "zinnector sync off [options] [site]",
+          "description": "turn two-way sync off",
+          "arguments": [
+            {
+              "name": "site",
+              "required": false,
+              "variadic": false,
+              "description": ""
+            }
+          ],
+          "options": [
+            {
+              "flags": "--subdir <path>",
+              "description": "only sync this subdirectory of the site"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector sync off example.com",
+            "output": "✔ two-way sync is off"
+          }
+        },
+        {
+          "name": "sync run",
+          "usage": "zinnector sync run [options] [site]",
+          "description": "commit the site's live files to its repository now",
+          "arguments": [
+            {
+              "name": "site",
+              "required": false,
+              "variadic": false,
+              "description": ""
+            }
+          ],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector sync run example.com",
+            "note": "captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values. A run the repository has moved past is HELD instead: nothing is pushed or overwritten, the command exits 1 and names the next step",
+            "output": "✔ committed 2 changed files da85d73cef5f\n\nTwo-way sync — example.com\n…\n→ next: git pull in your clone"
+          }
+        },
+        {
+          "name": "sync resolve",
+          "usage": "zinnector sync resolve [options] [site]",
+          "description": "clear a held sync by choosing which side wins",
+          "arguments": [
+            {
+              "name": "site",
+              "required": false,
+              "variadic": false,
+              "description": ""
+            }
+          ],
+          "options": [
+            {
+              "flags": "--keep <side>",
+              "description": "site (commit the site on top) or repository (discard the site's unsynced changes)"
+            },
+            {
+              "flags": "--yes",
+              "description": "do not ask"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector sync resolve example.com --keep repository --yes",
+            "note": "captured from a real run of 0.1.4 against a test site on 2026-09-12; the domain and ids are replaced with example values. Without --yes it asks first, and refuses outright when there is no terminal to ask in",
+            "output": "✔ kept the repository\n\nTwo-way sync — example.com\n…\nstate        synced"
+          }
+        }
+      ],
+      "example": {
+        "command": "zinnector sync --help",
+        "note": "with no subcommand, `zinnector sync <site>` is `sync status`",
+        "output": "Usage: zinnector sync [options] [command]\n\ntwo-way sync between a site's live files and its repository\n\n  site → repository   zinnector sync run   commits the live files and pushes the branch\n  repository → site   zinnector push       builds the branch and publishes it"
+      }
+    },
+    {
       "name": "check",
       "usage": "zinnector check [options] [site]",
       "description": "compare this project against the slot you are about to deploy to",
@@ -781,7 +935,7 @@
       "subcommands": [],
       "example": {
         "command": "zinnector logs example.com --error",
-        "note": "--access for the access log, --build for the last deploy's build log; with no flag both site logs are shown",
+        "note": "--access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty",
         "output": "Error log — example.com\n───────────────────────\n[06-Sep-2026 10:12:44 UTC] PHP Warning:  Undefined variable $x in /wp-content/plugins/my-plugin/my-plugin.php on line 12"
       }
     },
@@ -1107,6 +1261,19 @@
         "command": "zinnector ai \"why is my deploy failing?\"",
         "note": "runs on the platform against your own account; from inside a project it sends the project's shape and site id, never file contents",
         "output": "Zinn Digital assistant\n──────────────────────\n\nYour last deploy of example.com failed at the build step: `composer install` exited 1 because\n`vendor/` is committed alongside a lock file that no longer matches it. Remove `vendor/` from\nthe repository or run `composer update` and commit the new lock file, then `zinnector push`."
+      }
+    },
+    {
+      "name": "mcp",
+      "usage": "zinnector mcp [options]",
+      "description": "run a stdio bridge to the hosted MCP server — for Claude Desktop and other local-only clients",
+      "arguments": [],
+      "options": [],
+      "subcommands": [],
+      "example": {
+        "command": "ZINN_MCP_TOKEN=zmcp_live_… zinnector mcp",
+        "note": "started BY an AI client such as Claude Desktop, never by hand — it speaks MCP on stdin and stdout. Proven from Claude Code 2.1.270 against the live server on 2026-09-12",
+        "output": "zinnector 0.1.4: MCP bridge to https://api.zinndigital.com/v1/mcp"
       }
     }
   ]

@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 import { ZinnApi } from "../lib/api.js";
 import { resolveSite } from "../lib/resolve.js";
-import { ZinnectorError } from "../lib/errors.js";
+import { ApiError, ZinnectorError } from "../lib/errors.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
 import { data, heading, log, mb, orDash, pc, spinner, table } from "../lib/ui.js";
 import { statusChip } from "./sites.js";
@@ -199,26 +199,49 @@ export function registerHosting(program: Command): void {
         const site = await resolveSite(api, ref);
 
         if (opts.build) {
-          const list = await api.get<{ results?: { id: string }[] } | { id: string }[]>(
+          const items = await api.get<{ id: string; status: string }[]>(
             `/v1/sites/${site.id}/deployments`,
           );
-          const items = Array.isArray(list) ? list : (list.results ?? []);
-          const latest = items[0];
+          const latest = Array.isArray(items) ? items[0] : undefined;
           if (!latest) {
             throw new ZinnectorError({
               message: "this site has no deploys, so there is no build log",
               remedy: "zinnector push",
             });
           }
-          const built = await api.get<{ log?: string; content?: string }>(
-            `/v1/sites/${site.id}/deployments/${latest.id}/build-log`,
-          );
-          const text = built.log ?? built.content ?? "";
-          if (opts.json) return data(JSON.stringify(built, null, 2));
+          // ⛔⛔ W43-54 (D25033): this read `built.log ?? built.content` off an endpoint that
+          // returns `{lines, complete, total}`, so every build log printed as "the provider
+          // returned an empty build log" — a claim about the customer's build that was never
+          // true. And a site not built by a provider (every fleet site) answers 422 there,
+          // which surfaced as "the API could not accept those values". The deploy's own step
+          // log is the full record for those, so that is what is shown.
+          let lines: string[];
+          let source: "build_provider" | "deploy_steps";
+          try {
+            const built = await api.get<{ lines: { message: string }[]; complete: boolean }>(
+              `/v1/sites/${site.id}/deployments/${latest.id}/build-log`,
+            );
+            lines = built.lines.map((l) => l.message);
+            source = "build_provider";
+          } catch (err) {
+            if (!(err instanceof ApiError) || err.status !== 422) throw err;
+            const detail = await api.get<{ log: string; message: string | null }>(
+              `/v1/sites/${site.id}/deployments/${latest.id}`,
+            );
+            lines = detail.log.split("\n").filter((l) => l.trim());
+            if (detail.message) lines.push(`failed: ${detail.message}`);
+            source = "deploy_steps";
+          }
+          if (opts.json) {
+            return data(JSON.stringify({ deployment_id: latest.id, source, lines }, null, 2));
+          }
           heading(`Build log — ${site.primary_domain || site.name}`, latest.id);
+          if (source === "deploy_steps") {
+            log.dim("  not built by a build provider — these are the deploy's own steps");
+          }
           log.plain("");
-          data(text || "");
-          if (!text) log.dim("  the provider returned an empty build log");
+          if (lines.length) data(lines.join("\n"));
+          else log.dim("  the deploy has not written a line yet");
           return;
         }
 
@@ -240,19 +263,31 @@ export function registerHosting(program: Command): void {
 
         const wantAccess = opts.access || !opts.error;
         const wantError = opts.error || !opts.access;
-
+        // Per stream since W43-54: on our own fleet the two logs are different files, and one
+        // can be readable while the other is not. An older API omits the fields — read as true.
+        const show = (
+          title: string,
+          text: string,
+          available: boolean | undefined,
+          empty: string,
+        ) => {
+          heading(`${title} — ${site.primary_domain || site.name}`);
+          log.plain("");
+          if (available === false) {
+            log.warn(`the platform could not read the ${title.toLowerCase()}`);
+            log.dim("  This is not the same as the log being empty.");
+          } else if (text.trim()) data(text);
+          else log.dim(`  ${empty}`);
+        };
         if (wantError) {
-          heading(`Error log — ${site.primary_domain || site.name}`);
-          log.plain("");
-          if (logs.error.trim()) data(logs.error);
-          else log.dim("  empty — nothing has been written to the error log");
+          show(
+            "Error log",
+            logs.error,
+            logs.error_available,
+            "empty — nothing has been written to the error log",
+          );
         }
-        if (wantAccess) {
-          heading(`Access log — ${site.primary_domain || site.name}`);
-          log.plain("");
-          if (logs.access.trim()) data(logs.access);
-          else log.dim("  empty");
-        }
+        if (wantAccess) show("Access log", logs.access, logs.access_available, "empty");
         if (logs.truncated) {
           log.plain("");
           log.dim("  the platform returned a truncated tail, not the whole file");
