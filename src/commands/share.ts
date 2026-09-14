@@ -36,7 +36,12 @@ function statusWord(row: SiteCollaborator): string {
 
 export function registerShare(program: Command): void {
   program
-    .command("share <site> <email>")
+    .command("share")
+    .argument("<site>", "the site to share — an id, primary domain or name")
+    .argument(
+      "<email>",
+      "who to give access to — they are emailed an invitation if they have no account yet",
+    )
     .description("give one person access to ONE site — a developer, a designer, a client")
     .requiredOption("--role <role>", `what they may do: ${ROLES.join(", ")}`)
     .requiredOption("--reason <text>", "why they need it — kept with the grant for the audit trail")
@@ -108,7 +113,11 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     );
 
   program
-    .command("collaborators [site]")
+    .command("collaborators")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("who has been given access to a site, and whether they have accepted")
     .option("--json", "machine-readable output")
     .action(async (siteRef: string | undefined, opts: { json?: boolean }) => {
@@ -144,7 +153,12 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     });
 
   program
-    .command("unshare <site> <who>")
+    .command("unshare")
+    .argument("<site>", "the site to take access back on — an id, primary domain or name")
+    .argument(
+      "<who>",
+      "the person to remove — their email address, or the grant id from zinnector collaborators",
+    )
     .description("take a person's access to a site back — by email or grant id")
     .option("--yes", "do not ask")
     .action(async (siteRef: string, who: string, opts: { yes?: boolean }) => {
@@ -218,7 +232,11 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     });
 
   invitations
-    .command("accept <id>")
+    .command("accept")
+    .argument(
+      "<id>",
+      "the invitation id from zinnector invitations — a unique prefix of it is enough",
+    )
     .description("accept an invitation — the site is yours the moment this returns")
     .action(async (id: string) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);

@@ -16,7 +16,11 @@ const TERMINAL = new Set(["live", "failed", "idle"]);
 
 export function registerPush(program: Command): void {
   program
-    .command("push [site]")
+    .command("push")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("pre-flight, push your commits, and deploy")
     .option("-f, --force", "deploy even when pre-flight has findings")
     .option("--skip-checks", "do not run pre-flight at all")
@@ -193,7 +197,11 @@ export function registerPush(program: Command): void {
     );
 
   program
-    .command("deploy [site]")
+    .command("deploy")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("redeploy what the platform already has, without pushing")
     .option("--no-wait", "trigger and exit")
     .action(async (ref: string | undefined, opts: { wait: boolean }) => {
@@ -207,7 +215,11 @@ export function registerPush(program: Command): void {
     });
 
   program
-    .command("deploys [site]")
+    .command("deploys")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("a site's deploy history")
     .option("--json", "machine-readable output")
     .option("-n, --limit <n>", "how many to show", "10")

@@ -81,7 +81,8 @@ export function registerDomains(program: Command): void {
   const dns = program.command("dns").description("read and change DNS records");
 
   dns
-    .command("list <domain>", { isDefault: true })
+    .command("list", { isDefault: true })
+    .argument("<domain>", "the domain, by name or id")
     .description("list a domain's DNS records")
     .option("--type <type>", "only records of this type")
     .option("--json", "machine-readable output")
@@ -117,7 +118,11 @@ export function registerDomains(program: Command): void {
     });
 
   dns
-    .command("add <domain> <type> <name> <value>")
+    .command("add")
+    .argument("<domain>", "the domain, by name or id")
+    .argument("<type>", "record type: A, AAAA, CNAME, MX, TXT, SRV, …")
+    .argument("<name>", "the record name — @ for the domain itself, or a subdomain label")
+    .argument("<value>", "what the record points at — an address, a hostname or text")
     .description("create a DNS record")
     .option("--ttl <seconds>", "time to live", "3600")
     .option("--priority <n>", "priority, for MX and SRV")
@@ -169,7 +174,9 @@ export function registerDomains(program: Command): void {
     );
 
   dns
-    .command("rm <domain> <recordId>")
+    .command("rm")
+    .argument("<domain>", "the domain, by name or id")
+    .argument("<recordId>", "the record id, as zinnector dns list prints it")
     .description("delete a DNS record")
     .option("-y, --yes", "do not ask")
     .action(async (ref: string, recordId: string, opts: { yes?: boolean }) => {

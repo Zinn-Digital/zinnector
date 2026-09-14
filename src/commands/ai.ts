@@ -34,7 +34,8 @@ interface AssistantMessage {
 
 export function registerAi(program: Command): void {
   program
-    .command("ai <question...>")
+    .command("ai")
+    .argument("<question...>", "what you want to ask, in plain words — quoting it is optional")
     .description("ask the Zinn Digital assistant, with this project as context")
     .option("-s, --site <site>", "ask about a particular site")
     .option("--org <id>", "the organisation to ask as, when your account belongs to more than one")

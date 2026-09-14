@@ -95,7 +95,11 @@ export function renderSummary(result: PreflightResult, opts: { all: boolean }): 
 
 export function registerCheck(program: Command): void {
   program
-    .command("check [site]")
+    .command("check")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("compare this project against the slot you are about to deploy to")
     .option(
       "--probe",

@@ -28,7 +28,11 @@ import type {
 export function registerHosting(program: Command): void {
   // ── php ────────────────────────────────────────────────────────────────────
   program
-    .command("php [version]")
+    .command("php")
+    .argument(
+      "[version]",
+      "the PHP version to switch the site to, e.g. 8.4 — omit to show the current one",
+    )
     .description("show or switch a site's PHP version")
     .option("-s, --site <site>", "site id or domain")
     .option("--list", "list the versions the platform offers")
@@ -119,7 +123,11 @@ export function registerHosting(program: Command): void {
 
   // ── quota ──────────────────────────────────────────────────────────────────
   program
-    .command("quota [site]")
+    .command("quota")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("disk, files and database usage against what the plan grants")
     .option("--json", "machine-readable output")
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {
@@ -154,7 +162,11 @@ export function registerHosting(program: Command): void {
 
   // ── db ─────────────────────────────────────────────────────────────────────
   program
-    .command("db [site]")
+    .command("db")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("database size, and single-use links into phpMyAdmin and the file manager")
     .option("--json", "machine-readable output")
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {
@@ -188,7 +200,11 @@ export function registerHosting(program: Command): void {
 
   // ── logs ───────────────────────────────────────────────────────────────────
   program
-    .command("logs [site]")
+    .command("logs")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("tail a site's access and error logs")
     .option("--access", "only the access log")
     .option("--error", "only the error log")
@@ -302,7 +318,11 @@ export function registerHosting(program: Command): void {
 
   // ── wp ─────────────────────────────────────────────────────────────────────
   program
-    .command("wp [command...]")
+    .command("wp")
+    .argument(
+      "[command...]",
+      "the WP-CLI command and its arguments, e.g. plugin list — omit it with --commands",
+    )
     .description("run an allow-listed WP-CLI command on a site")
     .option("-s, --site <site>", "site id or domain")
     .option("--commands", "list what the platform will run")
@@ -379,7 +399,11 @@ command added upstream works here the same day.
   const backup = program.command("backup").description("list and take site backups");
 
   backup
-    .command("list [site]", { isDefault: true })
+    .command("list", { isDefault: true })
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("list a site's backups and what its plan grants")
     .option("--json", "machine-readable output")
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {
@@ -436,7 +460,11 @@ command added upstream works here the same day.
     });
 
   backup
-    .command("now [site]")
+    .command("now")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("take an on-demand backup")
     .action(async (ref: string | undefined) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);

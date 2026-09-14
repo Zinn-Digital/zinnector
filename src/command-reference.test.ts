@@ -74,6 +74,36 @@ describe("the command reference is generated from the CLI itself", () => {
     expect(missing).toEqual([]);
   });
 
+  it("every argument is described, so --help and the reference explain what to type", () => {
+    // ⛔ W43-81: all 37 argument rows in the published reference read "| `site` | no |  |" —
+    // an empty "what it is" column — and `--help` printed no Arguments section at all,
+    // because every argument was declared inline in `.command("dns add <domain> <type>
+    // <name> <value>")`, which carries no description. `<name>` and `<value>` on a DNS
+    // record are exactly the pair a person cannot guess. §2.44: the population is asserted
+    // first, so a walk that finds no arguments cannot pass this by finding nothing.
+    const args = every.flatMap((c) => c.arguments.map((a) => ({ command: c.name, ...a })));
+    expect(args.length).toBeGreaterThanOrEqual(30);
+    const undescribed = args
+      .filter((a) => !a.description.trim())
+      .map((a) => `${a.command} ${a.name}`);
+    expect(undescribed).toEqual([]);
+  });
+
+  it("no example note repeats its own capture sentence", () => {
+    // ⛔ W43-81: the script that substituted hostnames into the captured 0.1.5 output
+    // re-prefixed notes that already had the prefix, so 21 of them shipped as
+    // "…links substituted. 1.5 against production on 2026-09-14; …links substituted." —
+    // valid JSON, rendered straight onto the KB page a customer reads.
+    const doubled = Object.entries(examples)
+      .filter(([k]) => !k.startsWith("$"))
+      .filter(([, v]) => {
+        const note = (v as { note?: string }).note ?? "";
+        return note.split("links substituted").length > 2;
+      })
+      .map(([k]) => k);
+    expect(doubled).toEqual([]);
+  });
+
   it("no example names a command that no longer exists", () => {
     const names = new Set(every.map((c) => c.name));
     const stale = Object.keys(examples).filter((k) => !k.startsWith("$") && !names.has(k));

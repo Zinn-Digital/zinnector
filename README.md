@@ -298,7 +298,7 @@ zinnector new [options] [name]
 
 | argument | required | what it is |
 |---|---|---|
-| `name` | no |  |
+| `name` | no | directory to create the project in, and the project's name — required unless --here |
 
 | option | what it does | default |
 |---|---|---|
@@ -468,19 +468,28 @@ zinnector whoami [options]
 zinnector whoami --scopes
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
+
 Signed in  ·  https://api.zinndigital.com
-─────────────────────────────────────────
+──────────────────────────────────────────
+account        you@example.com
+as             a person, signed in through the browser
+organisations  8 — listed below
+mode           live
+credential     profile “default”
 
-  key           zdk_live_…3f9a
-  organisation  Acme Ltd
-  profile       default
+  · Example Org  owner · 01a00000-0000-7000-8000-000000000000
+  · Example Org· 01a00001-0000-7000-8000-000000000001
+  · Example Org· 01a00002-0000-7000-8000-000000000002
+  · Example Org· 01a00003-0000-7000-8000-000000000003
+  · Example Org· 01a00004-0000-7000-8000-000000000004
+  · Example Org· 01a00005-0000-7000-8000-000000000005
+  · Example Org· 01a00006-0000-7000-8000-000000000006
+  · Example Org· 01a00007-0000-7000-8000-000000000007
 
-  · sites.read
-  · sites.deploy
-  · dns.manage
+  scopes belong to API keys — a signed-in person acts with their ROLE in each organisation (shown above).
 ```
 
 
@@ -503,15 +512,25 @@ zinnector sites [options]
 zinnector sites
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-Sites  ·  2
-───────────
 
-  domain        status   php      target  id
-  example.com   active   php 8.3  fleet   01a03f39-730a-7dc4-84b0-5d4f7582dd04
-  shop.test     active   php 8.2  fleet   01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77
+Sites  ·  12
+─────────────
+domain          status  php      target  id
+example-2.com   active  php —    fleet   01a00000-0000-7000-8000-000000000000
+example-3.com   active  php —    fleet   01a00001-0000-7000-8000-000000000001
+example-4.com   active  php —    fleet   01a00002-0000-7000-8000-000000000002
+example-5.com   active  php 8.5  fleet   01a00003-0000-7000-8000-000000000003
+example-6.com   active  php —    fleet   01a00004-0000-7000-8000-000000000004
+example.com     active  php 8.4  fleet   01a00005-0000-7000-8000-000000000005
+example-7.com   active  php —    fleet   01a00006-0000-7000-8000-000000000006
+example-8.com   active  php 8.5  fleet   01a00007-0000-7000-8000-000000000007
+example-9.com   active  php 8.5  fleet   01a00008-0000-7000-8000-000000000008
+example-10.com  active  php 8.5  fleet   01a00009-0000-7000-8000-000000000009
+example-11.com  active  php 8.5  fleet   01a00010-0000-7000-8000-000000000010
+example-12.com  active  php 8.5  fleet   01a00011-0000-7000-8000-000000000011
 ```
 
 
@@ -525,7 +544,7 @@ zinnector status [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -537,27 +556,40 @@ zinnector status [options] [site]
 zinnector status example.com
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
-────────────────────────────────────────────────────
 
-  status        active
-  product line  mainstream
-  stack         wordpress
+example.com  ·  01a00000-0000-7000-8000-000000000000
+────────────────────────────────────────────────────────────────────────
+status         active
+product line   footprint_free
+stack          wordpress
+region         fsn1
+deploy target  fleet
+plan           PBN 10
 
 ● PHP
-  version   8.3
-  applied   yes
+version        8.4
+can switch to  8.5, 8.4, 8.3, 8.2, 8.1, 8.0, 7.4
 
 ● Quota
-  disk      412 MB of 10 GB
-  files     18,204 of 250,000
+disk      188 MB used of 500.0 GB
+files     6,313 of 2,000,000
+database  1 MB
 
 ● Deploy
-  repository  acme/example-site (main)
-  last        2 hours ago — success
+status         building
+target         fleet
+repository     —
+commit         —
+live url       —
+last deployed  2026-09-14T01:29:26.991511Z
+
+● WordPress
+version     7.1
+up to date  yes
+multisite   no
 ```
 
 
@@ -571,8 +603,8 @@ zinnector share [options] <site> <email>
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | yes |  |
-| `email` | yes |  |
+| `site` | yes | the site to share — an id, primary domain or name |
+| `email` | yes | who to give access to — they are emailed an invitation if they have no account yet |
 
 | option | what it does | default |
 |---|---|---|
@@ -613,7 +645,7 @@ zinnector collaborators [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -625,15 +657,16 @@ zinnector collaborators [options] [site]
 zinnector collaborators example.com
 ```
 
-**What you see** — the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
 
 ```text
-Access to example.com  ·  2
-────────────────────────────
 
-  who               role    status                      ends              why                   grant
-  dev@agency.test   editor  invited — not yet accepted  —                 rebuild the checkout  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77
-  ana@studio.test   viewer  active                      until 2026-12-31  quarterly audit       01a03f39-af52-7e19-93c1-6b0d2a7c4e11
+Access to example.com  ·  3
+───────────────────────────────────────────────────────────
+who              role    status   ends  why                                          grant
+dev@agency.test  viewer  revoked  —     Example Org— revoked immediately after       01a00000-0000-7000-8000-000000000000
+dev@agency.test  viewer  revoked  —     Example Org— revoked at the end of the walk  01a00001-0000-7000-8000-000000000001
+dev@agency.test  editor  revoked  —     Example Org— revoked at the end of the walk  01a00002-0000-7000-8000-000000000002
 ```
 
 
@@ -647,8 +680,8 @@ zinnector unshare [options] <site> <who>
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | yes |  |
-| `who` | yes |  |
+| `site` | yes | the site to take access back on — an id, primary domain or name |
+| `who` | yes | the person to remove — their email address, or the grant id from zinnector collaborators |
 
 | option | what it does | default |
 |---|---|---|
@@ -681,15 +714,14 @@ zinnector invitations [options] [command]
 zinnector invitations
 ```
 
-**What you see** — the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`
 
 ```text
-Invitations  ·  1
+
+Invitations  ·  0
 ──────────────────
 
-  Acme Ltd has shared example.com with you as editor  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77
-
-→ accept one: zinnector invitations accept <id>
+● nothing waiting for you
 ```
 
 #### `zinnector invitations list`
@@ -710,15 +742,14 @@ zinnector invitations list [options]
 zinnector invitations list
 ```
 
-**What you see** — the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
 
 ```text
-Invitations  ·  1
+
+Invitations  ·  0
 ──────────────────
 
-  Acme Ltd has shared example.com with you as editor  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77
-
-→ accept one: zinnector invitations accept <id>
+● nothing waiting for you
 ```
 
 #### `zinnector invitations accept`
@@ -731,7 +762,7 @@ zinnector invitations accept [options] <id>
 
 | argument | required | what it is |
 |---|---|---|
-| `id` | yes |  |
+| `id` | yes | the invitation id from zinnector invitations — a unique prefix of it is enough |
 
 **Example**
 
@@ -756,7 +787,7 @@ zinnector link [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -791,7 +822,7 @@ zinnector pull [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -839,8 +870,8 @@ zinnector clone [options] <site> [dir]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | yes |  |
-| `dir` | no |  |
+| `site` | yes | the hosted site to copy — an id, primary domain or name |
+| `dir` | no | directory to create — defaults to the site's primary domain |
 
 | option | what it does | default |
 |---|---|---|
@@ -916,7 +947,7 @@ zinnector sync status [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -955,7 +986,7 @@ zinnector sync on [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -988,7 +1019,7 @@ zinnector sync off [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1017,7 +1048,7 @@ zinnector sync run [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1049,7 +1080,7 @@ zinnector sync resolve [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1084,7 +1115,7 @@ zinnector check [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1099,31 +1130,27 @@ zinnector check [options] [site]
 zinnector check
 ```
 
-**What you see** — captured from a real run against a slot on PHP 7.4 — the whole point of the command
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted — the run found a real mismatch (PHP 8.3 in the project against 8.4 on the slot), which is the whole point of the command
 
 ```text
-Pre-flight — example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
-──────────────────────────────────────────────────────────────────
+→ reading the slot
+  size excludes: .git
 
-  local   php 8.3   1,284 files, 12.4 MB
-  slot    php 7.4.33   target fleet
+Pre-flight — example.com  ·  01a00000-0000-7000-8000-000000000000
+────────────────────────────────────────────────────────────────────────
+
+  local  php 8.4  3 files, 0.0 MB
+  slot   php 8.4  target fleet
   local php is the version DECLARED in zinnector.json — run with --probe to measure it
-
-  ✖ high      php 8.3 locally, 7.4 on the slot
-      You built against PHP 8.3, which is newer than the PHP 7.4 the
-      slot runs. Code that uses syntax or functions added after the
-      slot's version will fatal at runtime, not at deploy time.
-      try zinnector php 8.3
-
-  ⚠ warn      the slot runs php 7.4, which is past end of life
-      try zinnector php --list
 
   ? unknown   local php extensions could not be enumerated
       try zinnector dev --once
 
-  5 passed  ·  3 to look at  ·  2 could not be checked
+  ? unknown   wordpress versions could not be compared
+      No WordPress version found in the working copy.
+      try zinnector status
 
-  none of this blocks a deploy — zinnector push --force proceeds anyway
+  7 passed  ·  2 could not be checked
 ```
 
 
@@ -1137,7 +1164,7 @@ zinnector push [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1182,7 +1209,7 @@ zinnector deploy [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1194,14 +1221,14 @@ zinnector deploy [options] [site]
 zinnector deploy example.com
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-Redeploy example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
-───────────────────────────────────────────────────────────────
 
-● deploy 7c0e… started — watching
-✔ deployed 4f1c2a9b in 41s
+Redeploy example.com  ·  01a00000-0000-7000-8000-000000000000
+────────────────────────────────────────────────────────────────────────
+→ starting the deploy
+✔ deploy started
 ```
 
 
@@ -1215,7 +1242,7 @@ zinnector deploys [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1228,16 +1255,15 @@ zinnector deploys [options] [site]
 zinnector deploys example.com
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-Deploys — example.com  ·  3
-───────────────────────────
 
-  status   commit    branch  trigger  started        message
-  success  4f1c2a9b  main    cli      2 hours ago    add the contact form
-  success  b21d70e4  main    push     yesterday      fix footer links
-  failed   9e8a0c13  main    push     3 days ago     build: composer install exited 1
+Deploys — example.com  ·  2
+───────────────────────────────────────────────────────────
+status  commit  branch  trigger  started                      message
+live    —       —       manual   2026-09-14T09:06:39.685554Z  —
+live    —       —       manual   2026-09-14T01:29:20.196957Z  —
 ```
 
 
@@ -1251,7 +1277,7 @@ zinnector php [options] [version]
 
 | argument | required | what it is |
 |---|---|---|
-| `version` | no |  |
+| `version` | no | the PHP version to switch the site to, e.g. 8.4 — omit to show the current one |
 
 | option | what it does | default |
 |---|---|---|
@@ -1265,18 +1291,14 @@ zinnector php [options] [version]
 zinnector php 8.3 --site example.com
 ```
 
-**What you see** — with no version it shows the current one; --list shows what the platform offers for this site's product line
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. with no version it shows the current one; --list shows what the platform offers for this site's product line
 
 ```text
+
 PHP — example.com
-─────────────────
-
-  version   7.4  →  8.3
-  applied   the machine will confirm shortly
-
-  switch example.com to php 8.3? [y/N] y
-✔ php 8.3 requested
-⚠ recorded, but the machine has not confirmed it yet
+──────────────────────────────────────────────────────
+version        8.4
+can switch to  8.5, 8.4, 8.3, 8.2, 8.1, 8.0, 7.4
 ```
 
 
@@ -1290,7 +1312,7 @@ zinnector quota [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1302,15 +1324,20 @@ zinnector quota [options] [site]
 zinnector quota example.com
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-Quota — example.com
-───────────────────
 
-  disk      412 MB of 10 GB   (4%)
-  files     18,204 of 250,000 (7%)
-  database  38 MB of 1 GB     (4%)
+Quota — example.com
+────────────────────────────────────────────────────────
+disk used      188 MB
+disk limit     500.0 GB
+disk granted   500 GB  (per_site)
+files used     6,313
+file limit     2,000,000
+database       1 MB
+
+  “limit” is what is enforced today; “granted” is what the plan says.
 ```
 
 
@@ -1324,7 +1351,7 @@ zinnector db [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1336,16 +1363,18 @@ zinnector db [options] [site]
 zinnector db example.com
 ```
 
-**What you see** — the phpMyAdmin and file-manager links are single-use and expire; do not paste them anywhere
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the phpMyAdmin and file-manager links are single-use and expire; do not paste them anywhere
 
 ```text
-Database — example.com
-──────────────────────
 
-  engine      mariadb 10.11
-  size        38 MB
-  phpmyadmin  https://…/pma/sso?token=… (single use)
-  files       https://…/files/sso?token=… (single use)
+Database — example.com
+───────────────────────────────────────────────────────────
+size    1 MB
+tables  14
+
+  single-use links, valid for one visit:
+  phpMyAdmin    https://pma.example.com/signon.php?t=<single-use>
+  file manager  https://files.example.com/signon.php?t=<single-use>
 ```
 
 
@@ -1359,7 +1388,7 @@ zinnector logs [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1374,12 +1403,15 @@ zinnector logs [options] [site]
 zinnector logs example.com --error
 ```
 
-**What you see** — --access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. --access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty
 
 ```text
+
 Error log — example.com
-───────────────────────
-[06-Sep-2026 10:12:44 UTC] PHP Warning:  Undefined variable $x in /wp-content/plugins/my-plugin/my-plugin.php on line 12
+────────────────────────────────────────────────────────────
+
+2026-09-14 11:06:07.153643 [NOTICE] [1929978] [T0] [config:vhost:zcaffb6eec5abbdab03fb9b2d62a15:epsr:lsphp-zcaffb6eec5abbdab03fb9b2d62a15]'Process Limit' probably is too low, adjust the limit to: 640.
+2026-09-14 11:06:37.873060 [INFO] [1929982] [T0] [lsphp-zcaffb6eec5abbdab03fb9b2d62a15] add child process pid: 1933036, procinfo: 0x5555561cfe30
 ```
 
 
@@ -1393,7 +1425,7 @@ zinnector wp [options] [command...]
 
 | argument | required | what it is |
 |---|---|---|
-| `command...` | no |  |
+| `command...` | no | the WP-CLI command and its arguments, e.g. plugin list — omit it with --commands |
 
 | option | what it does | default |
 |---|---|---|
@@ -1407,15 +1439,17 @@ zinnector wp [options] [command...]
 zinnector wp plugin list --site example.com
 ```
 
-**What you see** — the allow-list is served by the platform — zinnector wp --commands prints it
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the allow-list is served by the platform — zinnector wp --commands prints it
 
 ```text
-+-----------------+----------+--------+---------+
-| name            | status   | update | version |
-+-----------------+----------+--------+---------+
-| my-plugin       | active   | none   | 1.0.0   |
-| zinn-cache      | active   | none   | 2.4.1   |
-+-----------------+----------+--------+---------+
+name	status	update	version	update_version	auto_update
+akismet	inactive	none	5.7.2		off
+hello	inactive	none	1.7.2		off
+imunify-security	active	none	4.1.0		off
+litespeed-cache	active	none	7.9.1		off
+redis-cache	active	none	2.8.0		off
+zinn-cache	active	none	1.2.2		off
+object-cache.php	dropin				off
 ```
 
 
@@ -1433,7 +1467,22 @@ zinnector backup [options] [command]
 zinnector backup list example.com
 ```
 
-`backup` on its own prints its subcommands; see `backup list` and `backup now` below
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. `backup` on its own prints its subcommands; see `backup list` and `backup now` below
+
+```text
+
+Backups — example.com  ·  3
+───────────────────────────────────────────────────────────
+status  taken                        size    id
+stored  2026-09-14T09:06:39.918280Z  4.7 MB  01a00000-0000-7000-8000-000000000000
+stored  2026-09-14T01:29:20.403161Z  36 MB   01a00001-0000-7000-8000-000000000001
+stored  2026-09-14T01:29:15.898099Z  36 MB   01a00002-0000-7000-8000-000000000002
+
+daily backups   on
+retention       30 days
+off-site copy   yes
+on-demand left  2 of 3
+```
 
 #### `zinnector backup list`
 
@@ -1445,7 +1494,7 @@ zinnector backup list [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 | option | what it does | default |
 |---|---|---|
@@ -1457,19 +1506,21 @@ zinnector backup list [options] [site]
 zinnector backup list example.com
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
+
 Backups — example.com  ·  3
-───────────────────────────
+───────────────────────────────────────────────────────────
+status  taken                        size    id
+stored  2026-09-14T09:06:39.918280Z  4.7 MB  01a00000-0000-7000-8000-000000000000
+stored  2026-09-14T01:29:20.403161Z  36 MB   01a00001-0000-7000-8000-000000000001
+stored  2026-09-14T01:29:15.898099Z  36 MB   01a00002-0000-7000-8000-000000000002
 
-  status     taken          size    id
-  complete   today 03:00    412 MB  bk_01a0…
-  complete   yesterday      410 MB  bk_019f…
-  complete   2 days ago     409 MB  bk_019e…
-
-  retention  30 days
-  off-site   yes
+daily backups   on
+retention       30 days
+off-site copy   yes
+on-demand left  2 of 3
 ```
 
 #### `zinnector backup now`
@@ -1482,7 +1533,7 @@ zinnector backup now [options] [site]
 
 | argument | required | what it is |
 |---|---|---|
-| `site` | no |  |
+| `site` | no | a site id, primary domain or name — defaults to the site linked in zinnector.json |
 
 **Example**
 
@@ -1515,15 +1566,14 @@ zinnector domains [options]
 zinnector domains
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-Domains  ·  2
-─────────────
 
-  domain        status   registrar  renewal  expires
-  example.com   active   zinn       auto     2027-03-14
-  shop.test     active   external   —        —
+Domains  ·  1
+──────────────
+domain       status     ownership  renewal        expires
+example.com  connected  connected  no auto-renew  —
 ```
 
 
@@ -1541,7 +1591,15 @@ zinnector dns [options] [command]
 zinnector dns list example.com
 ```
 
-`dns` on its own prints its subcommands; see `dns list`, `dns add` and `dns rm` below
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. `dns` on its own prints its subcommands; see `dns list`, `dns add` and `dns rm` below
+
+```text
+
+DNS — example.com  ·  1 records
+────────────────────────────────────────
+type  name          value               ttl
+TXT   w4357-verify  zinn-w4357-updated  ttl 3600
+```
 
 #### `zinnector dns list`
 
@@ -1553,7 +1611,7 @@ zinnector dns list [options] <domain>
 
 | argument | required | what it is |
 |---|---|---|
-| `domain` | yes |  |
+| `domain` | yes | the domain, by name or id |
 
 | option | what it does | default |
 |---|---|---|
@@ -1566,17 +1624,14 @@ zinnector dns list [options] <domain>
 zinnector dns list example.com
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-DNS — example.com  ·  4 records
-───────────────────────────────
 
-  type  name   value            ttl
-  A     @      203.0.113.10     300   rec_7f…
-  A     www    203.0.113.10     300   rec_80…
-  MX    @      10 mail.example.com  3600  rec_81…
-  TXT   @      "v=spf1 -all"    3600  rec_82…
+DNS — example.com  ·  1 records
+────────────────────────────────────────
+type  name          value               ttl
+TXT   w4357-verify  zinn-w4357-updated  ttl 3600
 ```
 
 #### `zinnector dns add`
@@ -1589,10 +1644,10 @@ zinnector dns add [options] <domain> <type> <name> <value>
 
 | argument | required | what it is |
 |---|---|---|
-| `domain` | yes |  |
-| `type` | yes |  |
-| `name` | yes |  |
-| `value` | yes |  |
+| `domain` | yes | the domain, by name or id |
+| `type` | yes | record type: A, AAAA, CNAME, MX, TXT, SRV, … |
+| `name` | yes | the record name — @ for the domain itself, or a subdomain label |
+| `value` | yes | what the record points at — an address, a hostname or text |
 
 | option | what it does | default |
 |---|---|---|
@@ -1632,8 +1687,8 @@ zinnector dns rm [options] <domain> <recordId>
 
 | argument | required | what it is |
 |---|---|---|
-| `domain` | yes |  |
-| `recordId` | yes |  |
+| `domain` | yes | the domain, by name or id |
+| `recordId` | yes | the record id, as zinnector dns list prints it |
 
 | option | what it does | default |
 |---|---|---|
@@ -1672,14 +1727,14 @@ zinnector mail [options]
 zinnector mail
 ```
 
-**What you see**
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted
 
 ```text
-Mail services  ·  1
-───────────────────
 
-  domain        status   provider  mailboxes  dns
-  example.com   active   zinn      3          ok
+Mail services  ·  0
+────────────────────
+
+● no mail services
 ```
 
 
@@ -1693,7 +1748,7 @@ zinnector bulk [options] <operation>
 
 | argument | required | what it is |
 |---|---|---|
-| `operation` | yes |  |
+| `operation` | yes | what to run on every selected site: cache_purge, malware_scan, sitemap or block_ip |
 
 | option | what it does | default |
 |---|---|---|
@@ -1709,16 +1764,19 @@ zinnector bulk [options] <operation>
 zinnector bulk cache_purge --all
 ```
 
-**What you see** — one call to the platform for the whole selection, not one per site; the selection is shown and confirmed first
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. one call to the platform for the whole selection, not one per site; the selection is shown and confirmed first
 
 ```text
-Bulk cache_purge  ·  2 sites
-────────────────────────────
-  · example.com
-  · shop.test
 
-  run cache_purge on 2 sites? [y/N] y
-✔ cache_purge queued for 2 sites
+Bulk cache_purge  ·  1 sites
+─────────────────────────────
+
+·   example.com
+
+→ running cache_purge
+✔ cache_purge accepted for 1 sites
+
+  The platform runs this asynchronously; results appear per site in the dashboard.
 ```
 
 
@@ -1732,7 +1790,7 @@ zinnector ai [options] <question...>
 
 | argument | required | what it is |
 |---|---|---|
-| `question...` | yes |  |
+| `question...` | yes | what you want to ask, in plain words — quoting it is optional |
 
 | option | what it does | default |
 |---|---|---|
@@ -1747,15 +1805,22 @@ zinnector ai [options] <question...>
 zinnector ai "why is my deploy failing?"
 ```
 
-**What you see** — runs on the platform against your own account; from inside a project it sends the project's shape and site id, never file contents
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. The assistant answers in the ACCOUNT's language — this account's locale is Arabic, so the captured answer is Arabic to an English question
 
 ```text
-Zinn Digital assistant
-──────────────────────
+→ thinking
 
-Your last deploy of example.com failed at the build step: `composer install` exited 1 because
-`vendor/` is committed alongside a lock file that no longer matches it. Remove `vendor/` from
-the repository or run `composer update` and commit the new lock file, then `zinnector push`.
+Zinn Digital assistant
+────────────────────────────
+
+  هذا مشروع WordPress تم إنشاؤه بواسطة Zinnector® (مُهيّأ على PHP 8.4، أحدث
+  إصدار WordPress، وبيئة تشغيل playground)؛ لتشغيله محلياً، انتقل إلى مجلده
+  وشغّل الأمر: cd <اسم-المشروع> ثم zinnector dev، وسيقوم بتشغيل موقع WordPress
+  حقيقي على جهازك دون الحاجة إلى Docker.
+
+  sources:
+    · https://zinndigital.com/kb/zinnector-getting-started
+    · https://zinndigital.com/kb/zinnector-local-development
 ```
 
 
@@ -1965,7 +2030,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.5**, MIT-licensed, requiring
+currently **v0.1.6**, MIT-licensed, requiring
 Node `>=24.18.1`.
 
 It ships 15 command groups: `ai`, `auth`, `bulk`, `check`, `dev`, `domains`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

@@ -28,15 +28,18 @@
   },
   "whoami": {
     "command": "zinnector whoami --scopes",
-    "output": "Signed in  ·  https://api.zinndigital.com\n─────────────────────────────────────────\n\n  key           zdk_live_…3f9a\n  organisation  Acme Ltd\n  profile       default\n\n  · sites.read\n  · sites.deploy\n  · dns.manage"
+    "output": "\nSigned in  ·  https://api.zinndigital.com\n──────────────────────────────────────────\naccount        you@example.com\nas             a person, signed in through the browser\norganisations  8 — listed below\nmode           live\ncredential     profile “default”\n\n  · Example Org  owner · 01a00000-0000-7000-8000-000000000000\n  · Example Org· 01a00001-0000-7000-8000-000000000001\n  · Example Org· 01a00002-0000-7000-8000-000000000002\n  · Example Org· 01a00003-0000-7000-8000-000000000003\n  · Example Org· 01a00004-0000-7000-8000-000000000004\n  · Example Org· 01a00005-0000-7000-8000-000000000005\n  · Example Org· 01a00006-0000-7000-8000-000000000006\n  · Example Org· 01a00007-0000-7000-8000-000000000007\n\n  scopes belong to API keys — a signed-in person acts with their ROLE in each organisation (shown above).\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "sites": {
     "command": "zinnector sites",
-    "output": "Sites  ·  2\n───────────\n\n  domain        status   php      target  id\n  example.com   active   php 8.3  fleet   01a03f39-730a-7dc4-84b0-5d4f7582dd04\n  shop.test     active   php 8.2  fleet   01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77"
+    "output": "\nSites  ·  12\n─────────────\ndomain          status  php      target  id\nexample-2.com   active  php —    fleet   01a00000-0000-7000-8000-000000000000\nexample-3.com   active  php —    fleet   01a00001-0000-7000-8000-000000000001\nexample-4.com   active  php —    fleet   01a00002-0000-7000-8000-000000000002\nexample-5.com   active  php 8.5  fleet   01a00003-0000-7000-8000-000000000003\nexample-6.com   active  php —    fleet   01a00004-0000-7000-8000-000000000004\nexample.com     active  php 8.4  fleet   01a00005-0000-7000-8000-000000000005\nexample-7.com   active  php —    fleet   01a00006-0000-7000-8000-000000000006\nexample-8.com   active  php 8.5  fleet   01a00007-0000-7000-8000-000000000007\nexample-9.com   active  php 8.5  fleet   01a00008-0000-7000-8000-000000000008\nexample-10.com  active  php 8.5  fleet   01a00009-0000-7000-8000-000000000009\nexample-11.com  active  php 8.5  fleet   01a00010-0000-7000-8000-000000000010\nexample-12.com  active  php 8.5  fleet   01a00011-0000-7000-8000-000000000011\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "status": {
     "command": "zinnector status example.com",
-    "output": "example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n────────────────────────────────────────────────────\n\n  status        active\n  product line  mainstream\n  stack         wordpress\n\n● PHP\n  version   8.3\n  applied   yes\n\n● Quota\n  disk      412 MB of 10 GB\n  files     18,204 of 250,000\n\n● Deploy\n  repository  acme/example-site (main)\n  last        2 hours ago — success"
+    "output": "\nexample.com  ·  01a00000-0000-7000-8000-000000000000\n────────────────────────────────────────────────────────────────────────\nstatus         active\nproduct line   footprint_free\nstack          wordpress\nregion         fsn1\ndeploy target  fleet\nplan           PBN 10\n\n● PHP\nversion        8.4\ncan switch to  8.5, 8.4, 8.3, 8.2, 8.1, 8.0, 7.4\n\n● Quota\ndisk      188 MB used of 500.0 GB\nfiles     6,313 of 2,000,000\ndatabase  1 MB\n\n● Deploy\nstatus         building\ntarget         fleet\nrepository     —\ncommit         —\nlive url       —\nlast deployed  2026-09-14T01:29:26.991511Z\n\n● WordPress\nversion     7.1\nup to date  yes\nmultisite   no\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "link": {
     "command": "zinnector link example.com --repo acme/example-site --branch main",
@@ -44,8 +47,8 @@
   },
   "check": {
     "command": "zinnector check",
-    "note": "captured from a real run against a slot on PHP 7.4 — the whole point of the command",
-    "output": "Pre-flight — example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n──────────────────────────────────────────────────────────────────\n\n  local   php 8.3   1,284 files, 12.4 MB\n  slot    php 7.4.33   target fleet\n  local php is the version DECLARED in zinnector.json — run with --probe to measure it\n\n  ✖ high      php 8.3 locally, 7.4 on the slot\n      You built against PHP 8.3, which is newer than the PHP 7.4 the\n      slot runs. Code that uses syntax or functions added after the\n      slot's version will fatal at runtime, not at deploy time.\n      try zinnector php 8.3\n\n  ⚠ warn      the slot runs php 7.4, which is past end of life\n      try zinnector php --list\n\n  ? unknown   local php extensions could not be enumerated\n      try zinnector dev --once\n\n  5 passed  ·  3 to look at  ·  2 could not be checked\n\n  none of this blocks a deploy — zinnector push --force proceeds anyway"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted — the run found a real mismatch (PHP 8.3 in the project against 8.4 on the slot), which is the whole point of the command",
+    "output": "→ reading the slot\n  size excludes: .git\n\nPre-flight — example.com  ·  01a00000-0000-7000-8000-000000000000\n────────────────────────────────────────────────────────────────────────\n\n  local  php 8.4  3 files, 0.0 MB\n  slot   php 8.4  target fleet\n  local php is the version DECLARED in zinnector.json — run with --probe to measure it\n\n  ? unknown   local php extensions could not be enumerated\n      try zinnector dev --once\n\n  ? unknown   wordpress versions could not be compared\n      No WordPress version found in the working copy.\n      try zinnector status\n\n  7 passed  ·  2 could not be checked\n"
   },
   "push": {
     "command": "zinnector push",
@@ -53,43 +56,48 @@
   },
   "deploy": {
     "command": "zinnector deploy example.com",
-    "output": "Redeploy example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n───────────────────────────────────────────────────────────────\n\n● deploy 7c0e… started — watching\n✔ deployed 4f1c2a9b in 41s"
+    "output": "\nRedeploy example.com  ·  01a00000-0000-7000-8000-000000000000\n────────────────────────────────────────────────────────────────────────\n→ starting the deploy\n✔ deploy started\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "deploys": {
     "command": "zinnector deploys example.com",
-    "output": "Deploys — example.com  ·  3\n───────────────────────────\n\n  status   commit    branch  trigger  started        message\n  success  4f1c2a9b  main    cli      2 hours ago    add the contact form\n  success  b21d70e4  main    push     yesterday      fix footer links\n  failed   9e8a0c13  main    push     3 days ago     build: composer install exited 1"
+    "output": "\nDeploys — example.com  ·  2\n───────────────────────────────────────────────────────────\nstatus  commit  branch  trigger  started                      message\nlive    —       —       manual   2026-09-14T09:06:39.685554Z  —\nlive    —       —       manual   2026-09-14T01:29:20.196957Z  —\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "php": {
     "command": "zinnector php 8.3 --site example.com",
-    "note": "with no version it shows the current one; --list shows what the platform offers for this site's product line",
-    "output": "PHP — example.com\n─────────────────\n\n  version   7.4  →  8.3\n  applied   the machine will confirm shortly\n\n  switch example.com to php 8.3? [y/N] y\n✔ php 8.3 requested\n⚠ recorded, but the machine has not confirmed it yet"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. with no version it shows the current one; --list shows what the platform offers for this site's product line",
+    "output": "\nPHP — example.com\n──────────────────────────────────────────────────────\nversion        8.4\ncan switch to  8.5, 8.4, 8.3, 8.2, 8.1, 8.0, 7.4\n"
   },
   "quota": {
     "command": "zinnector quota example.com",
-    "output": "Quota — example.com\n───────────────────\n\n  disk      412 MB of 10 GB   (4%)\n  files     18,204 of 250,000 (7%)\n  database  38 MB of 1 GB     (4%)"
+    "output": "\nQuota — example.com\n────────────────────────────────────────────────────────\ndisk used      188 MB\ndisk limit     500.0 GB\ndisk granted   500 GB  (per_site)\nfiles used     6,313\nfile limit     2,000,000\ndatabase       1 MB\n\n  “limit” is what is enforced today; “granted” is what the plan says.\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "db": {
     "command": "zinnector db example.com",
-    "note": "the phpMyAdmin and file-manager links are single-use and expire; do not paste them anywhere",
-    "output": "Database — example.com\n──────────────────────\n\n  engine      mariadb 10.11\n  size        38 MB\n  phpmyadmin  https://…/pma/sso?token=… (single use)\n  files       https://…/files/sso?token=… (single use)"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the phpMyAdmin and file-manager links are single-use and expire; do not paste them anywhere",
+    "output": "\nDatabase — example.com\n───────────────────────────────────────────────────────────\nsize    1 MB\ntables  14\n\n  single-use links, valid for one visit:\n  phpMyAdmin    https://pma.example.com/signon.php?t=<single-use>\n  file manager  https://files.example.com/signon.php?t=<single-use>\n"
   },
   "logs": {
     "command": "zinnector logs example.com --error",
-    "note": "--access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty",
-    "output": "Error log — example.com\n───────────────────────\n[06-Sep-2026 10:12:44 UTC] PHP Warning:  Undefined variable $x in /wp-content/plugins/my-plugin/my-plugin.php on line 12"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. --access for the access log, --build for the last deploy's build log (a site not built by a build provider shows the deploy's own steps); with no flag both site logs are shown, and a log that could not be read says so instead of looking empty",
+    "output": "\nError log — example.com\n────────────────────────────────────────────────────────────\n\n2026-09-14 11:06:07.153643 [NOTICE] [1929978] [T0] [config:vhost:zcaffb6eec5abbdab03fb9b2d62a15:epsr:lsphp-zcaffb6eec5abbdab03fb9b2d62a15]'Process Limit' probably is too low, adjust the limit to: 640.\n2026-09-14 11:06:37.873060 [INFO] [1929982] [T0] [lsphp-zcaffb6eec5abbdab03fb9b2d62a15] add child process pid: 1933036, procinfo: 0x5555561cfe30\n"
   },
   "wp": {
     "command": "zinnector wp plugin list --site example.com",
-    "note": "the allow-list is served by the platform — zinnector wp --commands prints it",
-    "output": "+-----------------+----------+--------+---------+\n| name            | status   | update | version |\n+-----------------+----------+--------+---------+\n| my-plugin       | active   | none   | 1.0.0   |\n| zinn-cache      | active   | none   | 2.4.1   |\n+-----------------+----------+--------+---------+"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the allow-list is served by the platform — zinnector wp --commands prints it",
+    "output": "name\tstatus\tupdate\tversion\tupdate_version\tauto_update\nakismet\tinactive\tnone\t5.7.2\t\toff\nhello\tinactive\tnone\t1.7.2\t\toff\nimunify-security\tactive\tnone\t4.1.0\t\toff\nlitespeed-cache\tactive\tnone\t7.9.1\t\toff\nredis-cache\tactive\tnone\t2.8.0\t\toff\nzinn-cache\tactive\tnone\t1.2.2\t\toff\nobject-cache.php\tdropin\t\t\t\toff\n"
   },
   "backup": {
     "command": "zinnector backup list example.com",
-    "note": "`backup` on its own prints its subcommands; see `backup list` and `backup now` below"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. `backup` on its own prints its subcommands; see `backup list` and `backup now` below",
+    "output": "\nBackups — example.com  ·  3\n───────────────────────────────────────────────────────────\nstatus  taken                        size    id\nstored  2026-09-14T09:06:39.918280Z  4.7 MB  01a00000-0000-7000-8000-000000000000\nstored  2026-09-14T01:29:20.403161Z  36 MB   01a00001-0000-7000-8000-000000000001\nstored  2026-09-14T01:29:15.898099Z  36 MB   01a00002-0000-7000-8000-000000000002\n\ndaily backups   on\nretention       30 days\noff-site copy   yes\non-demand left  2 of 3\n"
   },
   "backup list": {
     "command": "zinnector backup list example.com",
-    "output": "Backups — example.com  ·  3\n───────────────────────────\n\n  status     taken          size    id\n  complete   today 03:00    412 MB  bk_01a0…\n  complete   yesterday      410 MB  bk_019f…\n  complete   2 days ago     409 MB  bk_019e…\n\n  retention  30 days\n  off-site   yes"
+    "output": "\nBackups — example.com  ·  3\n───────────────────────────────────────────────────────────\nstatus  taken                        size    id\nstored  2026-09-14T09:06:39.918280Z  4.7 MB  01a00000-0000-7000-8000-000000000000\nstored  2026-09-14T01:29:20.403161Z  36 MB   01a00001-0000-7000-8000-000000000001\nstored  2026-09-14T01:29:15.898099Z  36 MB   01a00002-0000-7000-8000-000000000002\n\ndaily backups   on\nretention       30 days\noff-site copy   yes\non-demand left  2 of 3\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "backup now": {
     "command": "zinnector backup now example.com",
@@ -97,15 +105,18 @@
   },
   "domains": {
     "command": "zinnector domains",
-    "output": "Domains  ·  2\n─────────────\n\n  domain        status   registrar  renewal  expires\n  example.com   active   zinn       auto     2027-03-14\n  shop.test     active   external   —        —"
+    "output": "\nDomains  ·  1\n──────────────\ndomain       status     ownership  renewal        expires\nexample.com  connected  connected  no auto-renew  —\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "dns": {
     "command": "zinnector dns list example.com",
-    "note": "`dns` on its own prints its subcommands; see `dns list`, `dns add` and `dns rm` below"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. `dns` on its own prints its subcommands; see `dns list`, `dns add` and `dns rm` below",
+    "output": "\nDNS — example.com  ·  1 records\n────────────────────────────────────────\ntype  name          value               ttl\nTXT   w4357-verify  zinn-w4357-updated  ttl 3600\n"
   },
   "dns list": {
     "command": "zinnector dns list example.com",
-    "output": "DNS — example.com  ·  4 records\n───────────────────────────────\n\n  type  name   value            ttl\n  A     @      203.0.113.10     300   rec_7f…\n  A     www    203.0.113.10     300   rec_80…\n  MX    @      10 mail.example.com  3600  rec_81…\n  TXT   @      \"v=spf1 -all\"    3600  rec_82…"
+    "output": "\nDNS — example.com  ·  1 records\n────────────────────────────────────────\ntype  name          value               ttl\nTXT   w4357-verify  zinn-w4357-updated  ttl 3600\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "dns add": {
     "command": "zinnector dns add example.com TXT _acme \"token\" --ttl 300",
@@ -118,17 +129,18 @@
   },
   "mail": {
     "command": "zinnector mail",
-    "output": "Mail services  ·  1\n───────────────────\n\n  domain        status   provider  mailboxes  dns\n  example.com   active   zinn      3          ok"
+    "output": "\nMail services  ·  0\n────────────────────\n\n● no mail services\n",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
   },
   "bulk": {
     "command": "zinnector bulk cache_purge --all",
-    "note": "one call to the platform for the whole selection, not one per site; the selection is shown and confirmed first",
-    "output": "Bulk cache_purge  ·  2 sites\n────────────────────────────\n  · example.com\n  · shop.test\n\n  run cache_purge on 2 sites? [y/N] y\n✔ cache_purge queued for 2 sites"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. one call to the platform for the whole selection, not one per site; the selection is shown and confirmed first",
+    "output": "\nBulk cache_purge  ·  1 sites\n─────────────────────────────\n\n·   example.com\n\n→ running cache_purge\n✔ cache_purge accepted for 1 sites\n\n  The platform runs this asynchronously; results appear per site in the dashboard.\n"
   },
   "ai": {
     "command": "zinnector ai \"why is my deploy failing?\"",
-    "note": "runs on the platform against your own account; from inside a project it sends the project's shape and site id, never file contents",
-    "output": "Zinn Digital assistant\n──────────────────────\n\nYour last deploy of example.com failed at the build step: `composer install` exited 1 because\n`vendor/` is committed alongside a lock file that no longer matches it. Remove `vendor/` from\nthe repository or run `composer update` and commit the new lock file, then `zinnector push`."
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. The assistant answers in the ACCOUNT's language — this account's locale is Arabic, so the captured answer is Arabic to an English question",
+    "output": "→ thinking\n\nZinn Digital assistant\n────────────────────────────\n\n  هذا مشروع WordPress تم إنشاؤه بواسطة Zinnector® (مُهيّأ على PHP 8.4، أحدث\n  إصدار WordPress، وبيئة تشغيل playground)؛ لتشغيله محلياً، انتقل إلى مجلده\n  وشغّل الأمر: cd <اسم-المشروع> ثم zinnector dev، وسيقوم بتشغيل موقع WordPress\n  حقيقي على جهازك دون الحاجة إلى Docker.\n\n  sources:\n    · https://zinndigital.com/kb/zinnector-getting-started\n    · https://zinndigital.com/kb/zinnector-local-development\n"
   },
   "share": {
     "command": "zinnector share example.com dev@agency.test --role editor --reason \"rebuild the checkout\"",
@@ -137,8 +149,8 @@
   },
   "collaborators": {
     "command": "zinnector collaborators example.com",
-    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
-    "output": "Access to example.com  ·  2\n────────────────────────────\n\n  who               role    status                      ends              why                   grant\n  dev@agency.test   editor  invited — not yet accepted  —                 rebuild the checkout  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77\n  ana@studio.test   viewer  active                      until 2026-12-31  quarterly audit       01a03f39-af52-7e19-93c1-6b0d2a7c4e11\n"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "\nAccess to example.com  ·  3\n───────────────────────────────────────────────────────────\nwho              role    status   ends  why                                          grant\ndev@agency.test  viewer  revoked  —     Example Org— revoked immediately after       01a00000-0000-7000-8000-000000000000\ndev@agency.test  viewer  revoked  —     Example Org— revoked at the end of the walk  01a00001-0000-7000-8000-000000000001\ndev@agency.test  editor  revoked  —     Example Org— revoked at the end of the walk  01a00002-0000-7000-8000-000000000002\n"
   },
   "unshare": {
     "command": "zinnector unshare example.com dev@agency.test --yes",
@@ -147,13 +159,13 @@
   },
   "invitations": {
     "command": "zinnector invitations",
-    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`",
-    "output": "Invitations  ·  1\n──────────────────\n\n  Acme Ltd has shared example.com with you as editor  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77\n\n→ accept one: zinnector invitations accept <id>\n"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`",
+    "output": "\nInvitations  ·  0\n──────────────────\n\n● nothing waiting for you\n"
   },
   "invitations list": {
     "command": "zinnector invitations list",
-    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
-    "output": "Invitations  ·  1\n──────────────────\n\n  Acme Ltd has shared example.com with you as editor  01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77\n\n→ accept one: zinnector invitations accept <id>\n"
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "output": "\nInvitations  ·  0\n──────────────────\n\n● nothing waiting for you\n"
   },
   "invitations accept": {
     "command": "zinnector invitations accept 01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77",

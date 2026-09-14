@@ -68,7 +68,11 @@ export async function connectedProvider(
 
 export function registerLink(program: Command): void {
   program
-    .command("link [site]")
+    .command("link")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("point this project at a hosting slot (and connect its repository)")
     .option("--repo <owner/name>", "connect this repository to the site on the platform")
     .option(

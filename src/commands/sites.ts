@@ -68,7 +68,11 @@ export function registerSites(program: Command): void {
     });
 
   program
-    .command("status [site]")
+    .command("status")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("everything the platform knows about one site")
     .option("--json", "machine-readable output")
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {

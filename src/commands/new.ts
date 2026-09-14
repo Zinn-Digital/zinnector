@@ -20,7 +20,11 @@ const DEFAULT_PHP = "8.3";
 
 export function registerNew(program: Command): void {
   program
-    .command("new [name]")
+    .command("new")
+    .argument(
+      "[name]",
+      "directory to create the project in, and the project's name — required unless --here",
+    )
     .description("scaffold a WordPress project you can run immediately")
     .option("-t, --template <kind>", `one of: ${TEMPLATES.join(", ")}`, "site")
     .option("--php <version>", "PHP version to develop against", DEFAULT_PHP)

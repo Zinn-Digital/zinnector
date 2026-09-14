@@ -86,9 +86,20 @@ describe("the engine's error envelope — D25913", () => {
 
 describe("saveProfile — a second identity does not take over", () => {
   it("keeps the current profile when a differently named one is added", () => {
-    saveProfile("default", { token: "a" });
+    saveProfile("default", { token: "a" }, true);
     saveProfile("ci", { token: "b" });
     expect(readConfig().current).toBe("default");
     expect(readConfig().profiles["ci"]?.token).toBe("b");
+  });
+
+  it("a plain `zinnector login` becomes current, whatever was current before", () => {
+    // ⛔ W43-81: after `logout`, `removeProfile` promotes a surviving profile — so without this
+    // the next plain `login` stored a working sign-in that nothing used, and every command ran
+    // as the leftover identity. `login --profile x` still leaves the session alone.
+    saveProfile("devtool", { token: "d" }, true);
+    saveProfile("default", { token: "a" }, true);
+    expect(readConfig().current).toBe("default");
+    saveProfile("ci", { token: "b" });
+    expect(readConfig().current).toBe("default");
   });
 });

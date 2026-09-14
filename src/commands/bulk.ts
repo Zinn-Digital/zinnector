@@ -20,7 +20,11 @@ const OPERATIONS = ["cache_purge", "malware_scan", "sitemap", "block_ip"] as con
 
 export function registerBulk(program: Command): void {
   program
-    .command("bulk <operation>")
+    .command("bulk")
+    .argument(
+      "<operation>",
+      "what to run on every selected site: cache_purge, malware_scan, sitemap or block_ip",
+    )
     .description(`run one operation across many sites (${OPERATIONS.join(", ")})`)
     .option("--all", "every site this key can see")
     .option("--site <site...>", "specific sites, by id or domain")

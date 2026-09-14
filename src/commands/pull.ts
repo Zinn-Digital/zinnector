@@ -57,7 +57,11 @@ interface PullOptions {
 
 export function registerPull(program: Command): void {
   program
-    .command("pull [site]")
+    .command("pull")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description(
       "pull a hosted site's files into this project for local dev — and re-run to re-sync",
     )
@@ -102,7 +106,9 @@ latest backup is downloaded and wp-content is taken out of it.
     });
 
   program
-    .command("clone <site> [dir]")
+    .command("clone")
+    .argument("<site>", "the hosted site to copy — an id, primary domain or name")
+    .argument("[dir]", "directory to create — defaults to the site's primary domain")
     .description("make a local project from a hosted site: clone its repository or pull its files")
     .option("--via <seam>", "auto (default), git, or backup", "auto")
     .option("--fresh", "take a new backup rather than using the latest one")

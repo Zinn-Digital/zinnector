@@ -130,7 +130,10 @@ Two ways in, and they mean different things:
         issuer: string;
         browser: boolean;
       }) => {
-        const opts = { ...raw, profile: profileFrom(program, raw.profile) ?? "default" };
+        const named = profileFrom(program, raw.profile);
+        // A plain `zinnector login` is "sign me in for everyday use", so it becomes the current
+        // profile; `login --profile ci` stores a named credential and leaves the session alone.
+        const opts = { ...raw, profile: named ?? "default", makeCurrent: named === undefined };
         const useKey = Boolean(opts.apiKey) || stdinHoldsAKey();
         if (useKey) {
           await loginWithApiKey(opts);
@@ -360,7 +363,11 @@ async function readKeyScopes(api: ZinnApi): Promise<string[] | null | undefined>
   }
 }
 
-async function loginWithApiKey(opts: { profile: string; api: string }): Promise<void> {
+async function loginWithApiKey(opts: {
+  profile: string;
+  api: string;
+  makeCurrent?: boolean;
+}): Promise<void> {
   heading("Sign in to Zinn Digital with an API key", opts.api);
   log.plain("");
   log.dim("  Keys look like zdk_live_… (or zdk_test_… for sandbox).");
@@ -386,13 +393,17 @@ async function loginWithApiKey(opts: { profile: string; api: string }): Promise<
   );
   const label = rows.length === 1 ? rows[0]?.name : `${rows.length} organisations`;
 
-  saveProfile(opts.profile, {
-    kind: "api_key",
-    token,
-    api: opts.api,
-    org_id: rows.length === 1 ? rows[0]?.id : undefined,
-    label,
-  });
+  saveProfile(
+    opts.profile,
+    {
+      kind: "api_key",
+      token,
+      api: opts.api,
+      org_id: rows.length === 1 ? rows[0]?.id : undefined,
+      label,
+    },
+    opts.makeCurrent ?? false,
+  );
 
   log.plain("");
   log.ok(`signed in with an API key${label ? pc.dim(`  ${label}`) : ""}`);
@@ -409,6 +420,7 @@ async function loginWithApiKey(opts: { profile: string; api: string }): Promise<
 }
 
 async function loginAsPerson(opts: {
+  makeCurrent?: boolean;
   profile: string;
   api: string;
   issuer: string;
@@ -468,16 +480,20 @@ async function loginAsPerson(opts: {
   // anywhere yet). Storing it would move the failure to some unrelated command later.
   const me = flattenMe(await api.get<PrincipalResponse>("/v1/me"));
 
-  saveProfile(opts.profile, {
-    kind: "oidc",
-    token: tokens.access_token,
-    refresh_token: tokens.refresh_token,
-    expires_at: expiresAt,
-    issuer: opts.issuer,
-    client_id: CLI_CLIENT_ID,
-    api: opts.api,
-    label: me.email ?? me.name,
-  });
+  saveProfile(
+    opts.profile,
+    {
+      kind: "oidc",
+      token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+      expires_at: expiresAt,
+      issuer: opts.issuer,
+      client_id: CLI_CLIENT_ID,
+      api: opts.api,
+      label: me.email ?? me.name,
+    },
+    opts.makeCurrent ?? false,
+  );
 
   log.plain("");
   log.ok(`signed in as ${pc.bold(me.email ?? me.name ?? "your account")}`);

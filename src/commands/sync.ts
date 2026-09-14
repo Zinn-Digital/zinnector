@@ -80,7 +80,11 @@ Needs a repository connected (${pc.cyan("zinnector link")}) on your own GitHub a
     );
 
   sync
-    .command("status [site]", { isDefault: true })
+    .command("status", { isDefault: true })
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("where two-way sync stands, and its last runs")
     .option("--json", "machine-readable output")
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {
@@ -96,7 +100,11 @@ Needs a repository connected (${pc.cyan("zinnector link")}) on your own GitHub a
     ["off", false],
   ] as const) {
     sync
-      .command(`${name} [site]`)
+      .command(name)
+      .argument(
+        "[site]",
+        "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+      )
       .description(
         enabled ? "turn two-way sync on (pushes nothing by itself)" : "turn two-way sync off",
       )
@@ -117,7 +125,11 @@ Needs a repository connected (${pc.cyan("zinnector link")}) on your own GitHub a
   }
 
   sync
-    .command("run [site]")
+    .command("run")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("commit the site's live files to its repository now")
     .option("--json", "machine-readable output")
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {
@@ -149,7 +161,11 @@ Needs a repository connected (${pc.cyan("zinnector link")}) on your own GitHub a
     });
 
   sync
-    .command("resolve [site]")
+    .command("resolve")
+    .argument(
+      "[site]",
+      "a site id, primary domain or name — defaults to the site linked in zinnector.json",
+    )
     .description("clear a held sync by choosing which side wins")
     .requiredOption(
       "--keep <side>",
