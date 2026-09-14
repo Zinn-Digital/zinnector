@@ -26,7 +26,22 @@ export interface RequestOptions {
   timeoutMs?: number;
   /** Suppress the automatic retry (used by pollers that own their own loop). */
   noRetry?: boolean;
+  /** The organisation an org-scoped call acts for (`X-Zinn-Org`, spec `ActiveOrg`). */
+  org?: string;
 }
+
+/** The engine's error body (spec `Error.error`). */
+interface EngineError {
+  code?: string;
+  message?: string;
+  request_id?: string;
+  details?: { field?: string; code?: string; message?: string }[];
+  failure?: { status_url?: string; billing_url?: string; keys_url?: string; vendor_name?: string };
+}
+
+/** A not-found message that says nothing more than "not found". */
+const GENERIC_NOT_FOUND =
+  /^\s*(not found\.?|.*\bdoes not exist\b.*|.*\bnot in (your )?scope\b.*)\s*$/i;
 
 export class ZinnApi {
   readonly base: string;
@@ -110,6 +125,7 @@ export class ZinnApi {
       "User-Agent": `zinnector/${VERSION} (+https://zinndigital.com/zinnector)`,
     };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (opts.org) headers["X-Zinn-Org"] = opts.org;
     if (opts.idempotent) headers["Idempotency-Key"] = randomUUID();
 
     const maxAttempts = opts.noRetry ? 1 : 4;
@@ -221,16 +237,37 @@ export class ZinnApi {
    * is the part a generic client CAN reason about.
    */
   private toApiError(res: Response, parsed: unknown, raw: string): ApiError {
-    const body = (parsed ?? {}) as {
-      detail?: string;
-      title?: string;
-      message?: string;
-      code?: string;
-      errors?: unknown;
-    };
-    const serverSaid = body.detail ?? body.title ?? body.message ?? (raw ? raw.slice(0, 400) : "");
+    // ⛔ W43-81 (D25913): the engine's envelope is `{"error": {code, message, details,
+    // request_id, failure}}` (spec `Error`). This read `detail`/`title`/`message` off the TOP
+    // level, found none, and printed the raw JSON — so the one sentence the engine wrote for a
+    // person arrived wrapped in braces, with the code and request id unparsed.
+    const outer = (parsed ?? {}) as { error?: EngineError } & EngineError & {
+        detail?: string;
+        title?: string;
+      };
+    const body: EngineError & { detail?: string; title?: string } =
+      outer.error && typeof outer.error === "object" ? outer.error : outer;
+    const fieldProblems = (body.details ?? [])
+      .map((d) => [d.field, d.message].filter(Boolean).join(": "))
+      .filter(Boolean);
+    const serverSaid =
+      [body.detail ?? body.title ?? body.message, ...fieldProblems].filter(Boolean).join("\n") ||
+      (raw ? raw.slice(0, 400) : "");
     const requestId =
-      res.headers.get("X-Request-Id") ?? res.headers.get("x-request-id") ?? undefined;
+      res.headers.get("X-Request-Id") ??
+      res.headers.get("x-request-id") ??
+      body.request_id ??
+      undefined;
+    // CLAUDE.md §2.57: when an AI path classified the failure, say where to look — the vendor's
+    // status page for an outage, its billing or keys page for a problem with the customer's key.
+    const failure = body.failure;
+    const failureLinks = failure
+      ? [
+          failure.status_url && `status page  ${failure.status_url}`,
+          failure.billing_url && `billing      ${failure.billing_url}`,
+          failure.keys_url && `API keys     ${failure.keys_url}`,
+        ].filter(Boolean)
+      : [];
 
     const remedyFor: Record<number, { message: string; remedy: string; detail?: string }> = {
       400: { message: "the API rejected that request", remedy: "zinnector --help" },
@@ -281,17 +318,26 @@ export class ZinnApi {
       },
     };
 
-    const chosen = remedyFor[res.status] ?? {
+    let chosen = remedyFor[res.status] ?? {
       message: `the API answered ${res.status}`,
       remedy: `curl -sS ${this.base}/healthz`,
     };
+    // A 404 the engine EXPLAINED ("No repository is connected to this site.") is not the
+    // ambiguous not-found-or-not-yours case, and appending that caveat sent people to
+    // `zinnector sites` for a site they could plainly see. Keep it only for a bare not-found.
+    const engineMessage = body.message ?? body.detail ?? "";
+    if (res.status === 404 && engineMessage && !GENERIC_NOT_FOUND.test(engineMessage)) {
+      chosen = { message: "not found", remedy: "zinnector status" };
+    }
 
     return new ApiError({
       status: res.status,
       code: body.code,
       requestId,
       message: chosen.message,
-      detail: [serverSaid, chosen.detail].filter(Boolean).join("\n\n") || undefined,
+      detail:
+        [serverSaid, chosen.detail, failureLinks.join("\n")].filter(Boolean).join("\n\n") ||
+        undefined,
       remedy: chosen.remedy,
     });
   }

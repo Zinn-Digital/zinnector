@@ -86,8 +86,8 @@ export interface Paged<T> {
   results?: T[];
   items?: T[];
   data?: T[];
-  count?: number;
-  next?: string | null;
+  /** The engine's cursor envelope (`PageMeta` in the spec). */
+  page?: { next_cursor?: string | null; has_more?: boolean };
 }
 
 export interface SitePhpVersion {
@@ -228,17 +228,20 @@ export interface SiteSshAccess {
 
 export interface PhpVersionCatalogEntry {
   version: string;
+  /** `active`, `hardened_legacy` (past upstream support, patched by CloudLinux) or `eol`. */
   status?: string;
-  eol?: boolean;
-  default?: boolean;
+  is_default?: boolean;
+  product_lines?: string[];
 }
 
 export interface DomainSummary {
   id: string;
+  fqdn?: string;
   name?: string;
   domain?: string;
   status?: string;
-  registrar?: string;
+  /** `registered` through us, or `connected` (registered elsewhere, served by us). */
+  ownership_mode?: string;
   expires_at?: string | null;
   auto_renew?: boolean;
 }
@@ -273,7 +276,7 @@ export interface BackupEntry {
   id: string;
   status?: string;
   kind?: string;
-  size_mb?: number | null;
+  size_bytes?: number | null;
   created_at?: string;
   expires_at?: string | null;
 }

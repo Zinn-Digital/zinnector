@@ -89,8 +89,11 @@ export function writeConfig(cfg: ConfigFile): void {
 
 export function saveProfile(name: string, profile: Profile): void {
   const cfg = readConfig();
+  // ⛔ W43-81: signing a SECOND identity in (`login --profile ci`) used to make it current,
+  // so the next plain `zinnector sites` silently ran as that identity. The current profile
+  // changes only when there is none yet, or when it is the one being replaced.
+  if (!cfg.profiles[cfg.current] || cfg.current === name) cfg.current = name;
   cfg.profiles[name] = profile;
-  cfg.current = name;
   writeConfig(cfg);
 }
 

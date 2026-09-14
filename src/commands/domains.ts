@@ -1,10 +1,11 @@
 import type { Command } from "commander";
 import { ZinnApi } from "../lib/api.js";
 import { ZinnectorError } from "../lib/errors.js";
+import { listAll } from "../lib/resolve.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
 import { data, heading, log, orDash, pc, table } from "../lib/ui.js";
 import { statusChip } from "./sites.js";
-import type { DnsRecord, DomainSummary, Paged } from "../lib/types.js";
+import type { DnsRecord, DomainSummary } from "../lib/types.js";
 
 /**
  * Domains, DNS and mail — the three the `/developers` page names together.
@@ -14,19 +15,23 @@ import type { DnsRecord, DomainSummary, Paged } from "../lib/types.js";
  * create and asks, and `dns rm` names the record rather than the id.
  */
 
-function unwrap<T>(res: Paged<T> | T[]): T[] {
-  return Array.isArray(res) ? res : (res.results ?? res.items ?? res.data ?? []);
+/**
+ * ⛔ W43-81 (D25911): the engine names a domain `fqdn`. This read `name ?? domain`, neither of
+ * which the API sends, so `zinnector domains` printed a blank first column, `dns list
+ * example.com` answered "no domain matching" for a domain listed one line above it, and every
+ * DNS heading read "DNS — undefined". The older spellings stay as fall-backs only.
+ */
+export function domainName(d: DomainSummary): string {
+  return d.fqdn ?? d.name ?? d.domain ?? "";
 }
 
 async function resolveDomain(api: ZinnApi, ref: string): Promise<DomainSummary> {
-  const all = unwrap(
-    await api.get<Paged<DomainSummary> | DomainSummary[]>("/v1/domains", { page_size: 200 }),
-  );
+  const all = await listAll<DomainSummary>(api, "/v1/domains");
   const needle = ref
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/\/.*$/, "");
-  const hit = all.find((d) => d.id === ref || (d.name ?? d.domain ?? "").toLowerCase() === needle);
+  const hit = all.find((d) => d.id === ref || domainName(d).toLowerCase() === needle);
   if (hit) return hit;
   throw new ZinnectorError({
     message: `no domain matching “${ref}”`,
@@ -45,9 +50,7 @@ export function registerDomains(program: Command): void {
     .option("--json", "machine-readable output")
     .action(async (opts: { json?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
-      const all = unwrap(
-        await api.get<Paged<DomainSummary> | DomainSummary[]>("/v1/domains", { page_size: 200 }),
-      );
+      const all = await listAll<DomainSummary>(api, "/v1/domains");
       if (opts.json) return data(JSON.stringify(all, null, 2));
       heading("Domains", `${all.length}`);
       if (all.length === 0) {
@@ -60,9 +63,9 @@ export function registerDomains(program: Command): void {
       }
       table(
         all.map((d) => [
-          pc.bold(d.name ?? d.domain ?? ""),
+          pc.bold(domainName(d) || pc.dim("(unnamed)")),
           statusChip(d.status ?? ""),
-          orDash(d.registrar),
+          orDash(d.ownership_mode),
           d.auto_renew === undefined
             ? pc.dim("—")
             : d.auto_renew
@@ -70,7 +73,7 @@ export function registerDomains(program: Command): void {
               : pc.yellow("no auto-renew"),
           orDash(d.expires_at),
         ]),
-        { head: ["domain", "status", "registrar", "renewal", "expires"] },
+        { head: ["domain", "status", "ownership", "renewal", "expires"] },
       );
       log.plain("");
     });
@@ -85,15 +88,13 @@ export function registerDomains(program: Command): void {
     .action(async (ref: string, opts: { type?: string; json?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
       const domain = await resolveDomain(api, ref);
-      let records = unwrap(
-        await api.get<Paged<DnsRecord> | DnsRecord[]>(`/v1/domains/${domain.id}/dns/records`),
-      );
+      let records = await listAll<DnsRecord>(api, `/v1/domains/${domain.id}/dns/records`);
       if (opts.type) {
         records = records.filter((r) => r.type?.toUpperCase() === opts.type?.toUpperCase());
       }
       if (opts.json) return data(JSON.stringify(records, null, 2));
 
-      heading(`DNS — ${domain.name ?? domain.domain}`, `${records.length} records`);
+      heading(`DNS — ${domainName(domain)}`, `${records.length} records`);
       if (records.length === 0) {
         log.plain("");
         log.warn("no records came back");
@@ -142,7 +143,7 @@ export function registerDomains(program: Command): void {
         if (opts.priority !== undefined) body["priority"] = Number(opts.priority);
         if (opts.proxied) body["proxied"] = true;
 
-        heading(`Add a DNS record to ${domain.name ?? domain.domain}`);
+        heading(`Add a DNS record to ${domainName(domain)}`);
         table([
           ["type", pc.bold(String(body["type"]))],
           ["name", name],
@@ -174,13 +175,11 @@ export function registerDomains(program: Command): void {
     .action(async (ref: string, recordId: string, opts: { yes?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
       const domain = await resolveDomain(api, ref);
-      const records = unwrap(
-        await api.get<Paged<DnsRecord> | DnsRecord[]>(`/v1/domains/${domain.id}/dns/records`),
-      );
+      const records = await listAll<DnsRecord>(api, `/v1/domains/${domain.id}/dns/records`);
       const record = records.find((r) => r.id === recordId);
       if (!record) {
         throw new ZinnectorError({
-          message: `no record ${recordId} on ${domain.name ?? domain.domain}`,
+          message: `no record ${recordId} on ${domainName(domain)}`,
           remedy: `zinnector dns list ${ref}`,
         });
       }
@@ -206,11 +205,7 @@ export function registerDomains(program: Command): void {
     .option("--json", "machine-readable output")
     .action(async (opts: { json?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
-      const services = unwrap(
-        await api.get<Paged<Record<string, unknown>> | Record<string, unknown>[]>(
-          "/v1/mail/services",
-        ),
-      );
+      const services = await listAll<Record<string, unknown>>(api, "/v1/mail/services");
       if (opts.json) return data(JSON.stringify(services, null, 2));
       heading("Mail services", `${services.length}`);
       if (services.length === 0) {

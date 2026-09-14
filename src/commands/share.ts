@@ -2,10 +2,10 @@ import type { Command } from "commander";
 import { ZinnApi } from "../lib/api.js";
 import { ZinnectorError } from "../lib/errors.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
-import { resolveSite } from "../lib/resolve.js";
+import { listAll, resolveSite } from "../lib/resolve.js";
 import { data, heading, log, orDash, pc, table } from "../lib/ui.js";
 import { describeInvitation } from "./auth.js";
-import type { Invitation, Paged, SiteCollaborator, SiteCollaboratorRole } from "../lib/types.js";
+import type { Invitation, SiteCollaborator, SiteCollaboratorRole } from "../lib/types.js";
 
 /**
  * Per-site developer access, from the terminal (docs/514).
@@ -20,10 +20,6 @@ import type { Invitation, Paged, SiteCollaborator, SiteCollaboratorRole } from "
  */
 
 const ROLES: readonly SiteCollaboratorRole[] = ["viewer", "editor", "manager"];
-
-function unwrapPage<T>(res: Paged<T> | T[]): T[] {
-  return Array.isArray(res) ? res : (res.results ?? res.items ?? res.data ?? []);
-}
 
 function statusWord(row: SiteCollaborator): string {
   switch (row.status) {
@@ -118,12 +114,7 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     .action(async (siteRef: string | undefined, opts: { json?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
       const site = await resolveSite(api, siteRef);
-      const rows = unwrapPage(
-        await api.get<Paged<SiteCollaborator> | SiteCollaborator[]>(
-          `/v1/sites/${site.id}/collaborators`,
-          { limit: 200 },
-        ),
-      );
+      const rows = await listAll<SiteCollaborator>(api, `/v1/sites/${site.id}/collaborators`);
       if (opts.json) {
         data(JSON.stringify(rows, null, 2));
         return;
@@ -159,12 +150,7 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     .action(async (siteRef: string, who: string, opts: { yes?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
       const site = await resolveSite(api, siteRef);
-      const rows = unwrapPage(
-        await api.get<Paged<SiteCollaborator> | SiteCollaborator[]>(
-          `/v1/sites/${site.id}/collaborators`,
-          { limit: 200 },
-        ),
-      );
+      const rows = await listAll<SiteCollaborator>(api, `/v1/sites/${site.id}/collaborators`);
       const needle = who.trim().toLowerCase();
       const matches = rows.filter(
         (r) =>
@@ -209,9 +195,7 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     .option("--json", "machine-readable output")
     .action(async (opts: { json?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
-      const rows = unwrapPage(
-        await api.get<Paged<Invitation> | Invitation[]>("/v1/members/invitations/mine"),
-      );
+      const rows = await listAll<Invitation>(api, "/v1/members/invitations/mine");
       if (opts.json) {
         data(JSON.stringify(rows, null, 2));
         return;
@@ -238,9 +222,7 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
     .description("accept an invitation — the site is yours the moment this returns")
     .action(async (id: string) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
-      const rows = unwrapPage(
-        await api.get<Paged<Invitation> | Invitation[]>("/v1/members/invitations/mine"),
-      );
+      const rows = await listAll<Invitation>(api, "/v1/members/invitations/mine");
       const inv = rows.find((r) => r.id === id) ?? rows.find((r) => r.id.startsWith(id));
       if (!inv) {
         throw new ZinnectorError({

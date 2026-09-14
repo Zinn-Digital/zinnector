@@ -398,7 +398,7 @@ zinnector login [options]
 
 | option | what it does | default |
 |---|---|---|
-| `--profile <name>` | store under a named profile | `"default"` |
+| `--profile <name>` | store under a named profile (default: default) |  |
 | `--api <url>` | API base URL | `"https://api.zinndigital.com"` |
 | `--api-key` | paste a per-organisation API key instead of signing in as yourself |  |
 | `--issuer <url>` | the sign-in service | `"https://auth.zinndigital.com/realms/zinn"` |
@@ -433,7 +433,7 @@ zinnector logout [options]
 
 | option | what it does | default |
 |---|---|---|
-| `--profile <name>` | which profile to forget | `"default"` |
+| `--profile <name>` | which profile to forget (default: default) |  |
 
 **Example**
 
@@ -761,7 +761,7 @@ zinnector link [options] [site]
 | option | what it does | default |
 |---|---|---|
 | `--repo <owner/name>` | connect this repository to the site on the platform |  |
-| `--provider <github\|gitlab>` | git provider, when it cannot be inferred |  |
+| `--provider <name>` | the connected account to deploy through: github_app, github or gitlab (default: the one your organisation has connected) |  |
 | `--branch <name>` | branch a push deploys from |  |
 | `--no-repo` | only write zinnector.json; do not touch the platform |  |
 
@@ -1388,12 +1388,12 @@ Error log — example.com
 Run an allow-listed WP-CLI command on a site.
 
 ```text
-zinnector wp [options] <command...>
+zinnector wp [options] [command...]
 ```
 
 | argument | required | what it is |
 |---|---|---|
-| `command...` | yes |  |
+| `command...` | no |  |
 
 | option | what it does | default |
 |---|---|---|
@@ -1737,6 +1737,7 @@ zinnector ai [options] <question...>
 | option | what it does | default |
 |---|---|---|
 | `-s, --site <site>` | ask about a particular site |  |
+| `--org <id>` | the organisation to ask as, when your account belongs to more than one |  |
 | `--no-context` | do not send anything about the local project |  |
 | `--json` | machine-readable output |  |
 
@@ -1964,7 +1965,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.4**, MIT-licensed, requiring
+currently **v0.1.5**, MIT-licensed, requiring
 Node `>=24.18.1`.
 
 It ships 15 command groups: `ai`, `auth`, `bulk`, `check`, `dev`, `domains`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

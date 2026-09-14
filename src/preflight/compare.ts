@@ -59,8 +59,6 @@ export interface SlotEnvironment {
   php: string | null;
   /** Versions the site may switch to. Empty ≠ "none available". */
   phpAvailable: string[];
-  /** Whether the platform confirmed the machine is actually running `php`. */
-  phpApplied: boolean | null;
   /** Bytes free = limit − used. Null when the platform enforces no cap. */
   diskUsedMb: number | null;
   diskLimitMb: number | null;
@@ -117,7 +115,6 @@ const MB = 1024 * 1024;
 export function preflight(local: LocalEnvironment, slot: SlotEnvironment): Finding[] {
   return [
     checkPhpVersion(local, slot),
-    checkPhpApplied(slot),
     checkPhpEol(slot),
     checkPhpSwitchable(local, slot),
     checkPhpExtensions(local),
@@ -176,30 +173,11 @@ export function checkPhpVersion(local: LocalEnvironment, slot: SlotEnvironment):
   };
 }
 
-export function checkPhpApplied(slot: SlotEnvironment): Finding {
-  const id = "php.applied";
-  if (slot.phpApplied === null) {
-    return {
-      id,
-      severity: "unknown",
-      title: "could not confirm the slot is running the php it reports",
-      detail:
-        "The platform did not say whether the machine was told about its PHP version and read back.",
-      remedy: "zinnector status",
-    };
-  }
-  if (slot.phpApplied) {
-    return { id, severity: "pass", title: "the slot's machine confirms its php version" };
-  }
-  return {
-    id,
-    severity: "medium",
-    title: "the slot's php version is desired, not yet applied",
-    detail:
-      "The platform has recorded the version but the machine serving the site has not confirmed it. A deploy now runs on the OLD version.",
-    remedy: "zinnector status --watch",
-  };
-}
+// ⛔ W43-81 (D25919): a `php.applied` check stood here and could only ever answer "could not
+// confirm". `applied` is present on the PUT response alone — the spec says so — and pre-flight
+// reads the GET, so every `zinnector check` on every site carried an unanswerable unknown, and
+// its failure remedy named `zinnector status --watch`, a flag that has never existed. Whether a
+// switch reached the machine is reported where it CAN be known: by `zinnector php <version>`.
 
 export function checkPhpEol(slot: SlotEnvironment): Finding {
   const id = "php.eol";
@@ -436,7 +414,7 @@ export function checkSlotReady(slot: SlotEnvironment): Finding {
     title: "the slot has not finished provisioning",
     detail:
       "The hosting provider does not yet report this package's setup as complete. A deploy now may land on a half-built account.",
-    remedy: "zinnector status --watch",
+    remedy: "zinnector status",
   };
 }
 

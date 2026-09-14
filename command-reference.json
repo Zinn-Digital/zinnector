@@ -1,5 +1,5 @@
 {
-  "version": "0.1.4",
+  "version": "0.1.5",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -119,8 +119,7 @@
       "options": [
         {
           "flags": "--profile <name>",
-          "description": "store under a named profile",
-          "default": "default"
+          "description": "store under a named profile (default: default)"
         },
         {
           "flags": "--api <url>",
@@ -156,8 +155,7 @@
       "options": [
         {
           "flags": "--profile <name>",
-          "description": "which profile to forget",
-          "default": "default"
+          "description": "which profile to forget (default: default)"
         }
       ],
       "subcommands": [],
@@ -405,8 +403,8 @@
           "description": "connect this repository to the site on the platform"
         },
         {
-          "flags": "--provider <github|gitlab>",
-          "description": "git provider, when it cannot be inferred"
+          "flags": "--provider <name>",
+          "description": "the connected account to deploy through: github_app, github or gitlab (default: the one your organisation has connected)"
         },
         {
           "flags": "--branch <name>",
@@ -941,12 +939,12 @@
     },
     {
       "name": "wp",
-      "usage": "zinnector wp [options] <command...>",
+      "usage": "zinnector wp [options] [command...]",
       "description": "run an allow-listed WP-CLI command on a site",
       "arguments": [
         {
           "name": "command",
-          "required": true,
+          "required": false,
           "variadic": true,
           "description": ""
         }
@@ -1246,6 +1244,10 @@
         {
           "flags": "-s, --site <site>",
           "description": "ask about a particular site"
+        },
+        {
+          "flags": "--org <id>",
+          "description": "the organisation to ask as, when your account belongs to more than one"
         },
         {
           "flags": "--no-context",

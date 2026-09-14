@@ -101,6 +101,7 @@ export function spinner(text: string) {
   let i = 0;
   let current = text;
   let timer: NodeJS.Timeout | undefined;
+  let lastSaid = Date.now();
 
   if (isTTY) {
     timer = setInterval(() => {
@@ -122,8 +123,15 @@ export function spinner(text: string) {
 
   return {
     update(next: string) {
+      if (next === current) return;
       current = next;
-      if (!isTTY) say(`${sym.arrow} ${next}`);
+      // ⛔ W43-81: without a terminal every update became its own line, so a 36 MB download
+      // piped to a CI log printed "→ downloading 35.8 MB of 35.8 MB" dozens of times over. A
+      // log is read, not watched: at most one line per five seconds, and never a repeat.
+      if (!isTTY && Date.now() - lastSaid >= 5_000) {
+        lastSaid = Date.now();
+        say(`${sym.arrow} ${next}`);
+      }
     },
     succeed(msg?: string) {
       clear();
@@ -147,6 +155,19 @@ export function mb(v: number | null | undefined): string {
   if (v === null || v === undefined) return pc.dim("—");
   if (v >= 1024) return `${(v / 1024).toFixed(1)} GB`;
   return `${Math.round(v)} MB`;
+}
+
+/** A byte count in the largest unit that keeps it readable — `18 KB`, not `0 MB`. */
+export function bytes(v: number | null | undefined): string {
+  if (v === null || v === undefined) return pc.dim("—");
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let n = v;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  return `${i === 0 || n >= 10 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
 }
 
 /** `null` renders as an em dash, never as `0`, `null` or an epoch. */

@@ -237,7 +237,24 @@ export class PlaygroundRuntime implements Runtime {
             .filter(Boolean);
           result.extensionsKnown = true;
         }
-        if (/Ready!|running on http/i.test(line)) finish();
+        // ⛔ W43-81 (D25919): with `--wp latest` (the scaffold's default) the banner says
+        // "WordPress latest", which is correctly refused as a version above — and nothing else
+        // was read, so `dev --once` printed "wordpress not reported" and `check` could never
+        // compare WordPress for any project that had not pinned a version. The runtime names
+        // the release it resolved on the next lines; that is the version actually running.
+        const resolved = /wordpress-(\d+\.\d+(?:\.\d+)?)\.zip/i.exec(line);
+        if (resolved && !result.wordpress) result.wordpress = resolved[1] ?? null;
+        if (/Ready!|running on http/i.test(line)) {
+          const url = /(https?:\/\/[^\s)]+)/.exec(line)?.[1];
+          if (!result.wordpress && url) {
+            void readGenerator(url).then((v) => {
+              result.wordpress = v;
+              finish();
+            });
+            return;
+          }
+          finish();
+        }
       });
       child.once("exit", finish);
       setTimeout(finish, 300_000).unref?.();
@@ -269,6 +286,25 @@ export class PlaygroundRuntime implements Runtime {
     }
     if (opts.login) args.push("--login");
     return args;
+  }
+}
+
+/**
+ * The WordPress version a running site reports about itself, from its feed's `<generator>`.
+ * Only asked when the runtime's own output did not name one; `null` rather than a guess.
+ */
+export async function readGenerator(baseUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(new URL("/?feed=rss2", baseUrl), {
+      signal: AbortSignal.timeout(15_000),
+      redirect: "follow",
+    });
+    const body = await res.text();
+    return (
+      /<generator>https?:\/\/wordpress\.org\/\?v=(\d[\d.]*)<\/generator>/i.exec(body)?.[1] ?? null
+    );
+  } catch {
+    return null;
   }
 }
 

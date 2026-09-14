@@ -33,6 +33,7 @@ export const SCOPE = "openid profile email";
 export interface Endpoints {
   device_authorization_endpoint: string;
   token_endpoint: string;
+  revocation_endpoint?: string;
 }
 
 export interface DeviceAuthorization {
@@ -87,7 +88,36 @@ export async function discover(issuer: string, fetchImpl: FetchLike = fetch): Pr
   return {
     device_authorization_endpoint: doc.device_authorization_endpoint,
     token_endpoint: doc.token_endpoint,
+    ...(doc.revocation_endpoint ? { revocation_endpoint: doc.revocation_endpoint } : {}),
   };
+}
+
+/**
+ * End a browser sign-in on the identity provider, not only on this machine (RFC 7009).
+ * Returns whether the provider confirmed it — a `false` is reported, never swallowed.
+ */
+export async function revokeRefreshToken(opts: {
+  issuer: string;
+  clientId: string;
+  refreshToken: string;
+  fetchImpl?: FetchLike;
+}): Promise<boolean> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  try {
+    const endpoints = await discover(opts.issuer, fetchImpl);
+    if (!endpoints.revocation_endpoint) return false;
+    const res = await fetchImpl(
+      endpoints.revocation_endpoint,
+      form({
+        client_id: opts.clientId,
+        token: opts.refreshToken,
+        token_type_hint: "refresh_token",
+      }),
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 function form(body: Record<string, string>): RequestInit {

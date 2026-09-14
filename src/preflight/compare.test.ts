@@ -13,7 +13,6 @@ import {
   checkSlotReady,
   checkDeployPath,
   checkWordPress,
-  checkPhpApplied,
   type LocalEnvironment,
   type SlotEnvironment,
 } from "./compare.js";
@@ -41,7 +40,6 @@ const local = (over: Partial<LocalEnvironment> = {}): LocalEnvironment => ({
 const slot = (over: Partial<SlotEnvironment> = {}): SlotEnvironment => ({
   php: "8.3.9",
   phpAvailable: ["8.1", "8.2", "8.3"],
-  phpApplied: true,
   diskUsedMb: 100,
   diskLimitMb: 10_000,
   inodesUsed: 1_000,
@@ -262,20 +260,6 @@ describe("checkPhpEol", () => {
 
   it("is unknown when the slot reported no version", () => {
     expect(checkPhpEol(slot({ php: null })).severity).toBe("unknown");
-  });
-});
-
-describe("checkPhpApplied", () => {
-  it("passes when the machine confirmed it", () => {
-    expect(checkPhpApplied(slot({ phpApplied: true })).severity).toBe("pass");
-  });
-
-  it("warns when the version is recorded but not applied", () => {
-    expect(checkPhpApplied(slot({ phpApplied: false })).severity).toBe("medium");
-  });
-
-  it("is unknown when the platform did not say", () => {
-    expect(checkPhpApplied(slot({ phpApplied: null })).severity).toBe("unknown");
   });
 });
 

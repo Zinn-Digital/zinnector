@@ -1,9 +1,9 @@
 import type { Command } from "commander";
 import { ZinnApi } from "../lib/api.js";
-import { resolveSite } from "../lib/resolve.js";
+import { listAll, resolveSite } from "../lib/resolve.js";
 import { ApiError, ZinnectorError } from "../lib/errors.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
-import { data, heading, log, mb, orDash, pc, spinner, table } from "../lib/ui.js";
+import { bytes, data, heading, log, mb, orDash, pc, spinner, table } from "../lib/ui.js";
 import { statusChip } from "./sites.js";
 import type {
   PhpVersionCatalogEntry,
@@ -41,20 +41,28 @@ export function registerHosting(program: Command): void {
         const api = ZinnApi.fromEnv(program.opts()["profile"]);
 
         if (opts.list && !opts.site) {
-          const catalogue = await api.get<
-            PhpVersionCatalogEntry[] | { results?: PhpVersionCatalogEntry[] }
-          >("/v1/catalog/php-versions");
-          const items = Array.isArray(catalogue) ? catalogue : (catalogue.results ?? []);
+          // ⛔ W43-81 (D25912): the catalogue is `{data: [...]}` with `is_default`; this read
+          // `results` and `default`, so `zinnector php --list` printed "PHP versions · 0" on a
+          // platform offering seven. `listAll` reads the engine's envelope.
+          const items = await listAll<PhpVersionCatalogEntry>(api, "/v1/catalog/php-versions");
           if (opts.json) return data(JSON.stringify(items, null, 2));
           heading("PHP versions", `${items.length}`);
           table(
             items.map((v) => [
               pc.bold(v.version),
-              v.default ? pc.green("default") : "",
-              v.eol ? pc.yellow("end of life") : "",
-              orDash(v.status),
+              // Without `product_line` the engine marks a version default if it is the default on ANY
+              // line (hosting/php_catalog.catalog_rows), so two rows can carry it at once.
+              v.is_default ? pc.green("a line's default") : "",
+              v.status === "active"
+                ? pc.green("supported")
+                : v.status === "hardened_legacy"
+                  ? pc.yellow("past upstream support — security-patched")
+                  : orDash(v.status),
             ]),
+            { head: ["version", "", "status"] },
           );
+          log.plain("");
+          log.dim("  A site's own list can be narrower: zinnector php --site <site>");
           log.plain("");
           return;
         }
@@ -67,14 +75,6 @@ export function registerHosting(program: Command): void {
           heading(`PHP — ${site.primary_domain || site.name}`);
           table([
             ["version", pc.bold(current.version)],
-            [
-              "applied",
-              current.applied === undefined
-                ? pc.dim("—")
-                : current.applied
-                  ? pc.green("confirmed on the machine serving this site")
-                  : pc.yellow("recorded, but the machine has not confirmed it"),
-            ],
             ["can switch to", current.available.join(", ") || pc.dim("—")],
           ]);
           log.plain("");
@@ -102,12 +102,16 @@ export function registerHosting(program: Command): void {
           version,
         });
         spin.succeed(`php ${after.version}`);
-        // The spec is explicit that 202 under-promises: the machine is told
-        // first and the row is only written if it accepted. Report which of the
-        // two states we are in rather than implying the change is finished.
-        if (after.applied === false) {
-          log.warn("recorded, but the machine has not confirmed it yet");
-          log.dim(`  ${pc.cyan("zinnector php --site " + site.id)} shows when it has`);
+        // ⛔ W43-81: `applied` exists on this PUT response only — the GET never carries it —
+        // so this is the one moment the CLI can say whether the machine was told. It used to
+        // say so only for `false`, and then pointed at `php --site`, which cannot show it.
+        if (after.applied === true) {
+          log.dim("  confirmed on the machine serving this site");
+        } else if (after.applied === false) {
+          log.warn("recorded, but no machine serves this site yet");
+          log.dim(
+            "  The version is saved as the site's desired state and provisioning applies it.",
+          );
         }
         log.plain("");
       },
@@ -298,7 +302,7 @@ export function registerHosting(program: Command): void {
 
   // ── wp ─────────────────────────────────────────────────────────────────────
   program
-    .command("wp <command...>")
+    .command("wp [command...]")
     .description("run an allow-listed WP-CLI command on a site")
     .option("-s, --site <site>", "site id or domain")
     .option("--commands", "list what the platform will run")
@@ -318,10 +322,10 @@ command added upstream works here the same day.
         const api = ZinnApi.fromEnv(program.opts()["profile"]);
 
         if (opts.commands) {
-          const allowed = await api.get<string[] | { results?: string[] }>(
-            "/v1/wordpress/cli-commands",
-          );
-          const list = Array.isArray(allowed) ? allowed : (allowed.results ?? []);
+          // ⛔ W43-81 (D25912): `wp <command...>` made the argument REQUIRED, so `wp --commands`
+          // refused before reaching this branch ("missing required argument 'command'"); and the
+          // list is `{data: [...]}`, which this read as `results` — 0 commands when both were fixed.
+          const list = await listAll<string>(api, "/v1/wordpress/cli-commands");
           if (opts.json) return data(JSON.stringify(list, null, 2));
           heading("WP-CLI commands the platform will run", `${list.length}`);
           for (const c of list) log.plain(`  ${pc.dim("·")} wp ${c}`);
@@ -332,12 +336,33 @@ command added upstream works here the same day.
           return;
         }
 
+        if (parts.length === 0) {
+          throw new ZinnectorError({
+            message: "no WP-CLI command given",
+            detail:
+              "Name the command to run, e.g. `plugin list`. `--commands` lists what the platform allows.",
+            remedy: "zinnector wp --commands",
+          });
+        }
         const site = await resolveSite(api, opts.site);
         const command = parts.join(" ").replace(/^wp\s+/, "");
-        const result = await api.post<SiteWordPressCliResult>(
-          `/v1/sites/${site.id}/wordpress/cli`,
-          { command },
-        );
+        const result = await api
+          .post<SiteWordPressCliResult>(`/v1/sites/${site.id}/wordpress/cli`, { command })
+          .catch((err: unknown) => {
+            // The platform's refusal already lists what it allows; the next thing to type is the
+            // list, not `--help`, which knows nothing about the allow-list.
+            if (err instanceof ApiError && err.status === 422) {
+              throw new ApiError({
+                status: err.status,
+                code: err.code,
+                requestId: err.requestId,
+                message: `the platform does not run \`wp ${command}\``,
+                detail: err.detail,
+                remedy: "zinnector wp --commands",
+              });
+            }
+            throw err;
+          });
 
         if (opts.json) return data(JSON.stringify(result, null, 2));
 
@@ -368,19 +393,18 @@ command added upstream works here the same day.
           id: string;
           status?: string;
           created_at?: string;
-          size_mb?: number | null;
+          size_bytes?: number | null;
         }[]) ?? [];
       heading(`Backups — ${site.primary_domain || site.name}`, `${backups.length}`);
       if (backups.length > 0) {
         table(
-          backups
-            .slice(0, 20)
-            .map((b) => [
-              statusChip(b.status ?? ""),
-              orDash(b.created_at),
-              mb(b.size_mb ?? null),
-              pc.dim(b.id),
-            ]),
+          backups.slice(0, 20).map((b) => [
+            statusChip(b.status ?? ""),
+            orDash(b.created_at),
+            // W43-81 (D25912): the engine reports `size_bytes`; `size_mb` never existed.
+            bytes(b.size_bytes ?? null),
+            pc.dim(b.id),
+          ]),
           { head: ["status", "taken", "size", "id"] },
         );
       } else {

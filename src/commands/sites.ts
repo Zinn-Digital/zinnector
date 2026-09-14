@@ -126,14 +126,6 @@ export function registerSites(program: Command): void {
         log.info(pc.bold("PHP"));
         table([
           ["version", pc.bold(phpV.version)],
-          [
-            "applied",
-            phpV.applied === undefined
-              ? pc.dim("—")
-              : phpV.applied
-                ? pc.green("confirmed on the machine")
-                : pc.yellow("desired, not yet applied"),
-          ],
           ["can switch to", phpV.available.join(", ") || pc.dim("—")],
         ]);
       }
@@ -201,7 +193,9 @@ export function registerSites(program: Command): void {
 
       // Name what could NOT be read, rather than leaving a silent gap.
       const unread: string[] = [];
-      if (!val(hosting)) unread.push("hosting package");
+      // A fleet site has no vendor hosting package by design (spec: it answers 404), so naming
+      // it as "not readable" reported a normal state as a gap on every site on our own fleet.
+      if (!val(hosting) && site.deploy_target !== "fleet") unread.push("hosting package");
       if (!phpV) unread.push("php");
       if (!q) unread.push("quota");
       if (!d) unread.push("deploy");

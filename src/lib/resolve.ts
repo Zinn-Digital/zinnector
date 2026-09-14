@@ -18,25 +18,42 @@ export function looksLikeId(ref: string): boolean {
   return UUID.test(ref);
 }
 
-/** Every site in scope, following pagination rather than taking page one. */
-export async function listAllSites(api: ZinnApi): Promise<Site[]> {
-  const out: Site[] = [];
-  let page = 1;
-  // ⛔ A collection endpoint returns its FIRST page by default (CLAUDE.md
-  // §2.54). Taking that as "all sites" is how a lookup reports "no such site"
-  // for a site that is simply on page two.
-  for (;;) {
-    const res = await api.get<Paged<Site> | Site[]>("/v1/sites", {
-      page,
-      page_size: 100,
-    });
-    const batch = Array.isArray(res) ? res : (res.results ?? res.items ?? res.data ?? []);
-    out.push(...batch);
-    if (batch.length < 100) break;
-    page += 1;
-    if (page > 200) break; // 20,000 sites; a guard, not a limit anybody reaches
+/** The page size every collection read asks for — the spec's `Limit` maximum. */
+export const PAGE_LIMIT = 200;
+
+/**
+ * Every row of a cursor-paginated collection, following `page.next_cursor` to the end.
+ *
+ * ⛔⛔ W43-81 (D25910): this used to send `page` / `page_size` and stop when a batch came back
+ * shorter than 100. The engine reads NEITHER — its collections take `cursor` and `limit`
+ * (default 50) — so every read returned the first 50 rows, `50 < 100` ended the loop, and an
+ * account with 51 sites was told site #51 did not exist. The comment above the old loop said it
+ * "followed pagination", which is exactly why nobody looked (§2.24). The stop condition is now
+ * the server's own `has_more`, never a length comparison against a size the server may clamp.
+ */
+export async function listAll<T>(
+  api: ZinnApi,
+  path: string,
+  query: Record<string, string | number | boolean | undefined> = {},
+): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (let pages = 0; ; pages++) {
+    const res = await api.get<Paged<T> | T[]>(path, { ...query, limit: PAGE_LIMIT, cursor });
+    if (Array.isArray(res)) return res; // an unpaginated list is already complete
+    out.push(...(res.data ?? res.results ?? res.items ?? []));
+    const next = res.page?.has_more ? res.page.next_cursor : null;
+    if (!next || next === cursor) break;
+    cursor = next;
+    // 20,000 pages of 200: a guard against a server that repeats a cursor, not a limit anybody reaches.
+    if (pages > 20_000) break;
   }
   return out;
+}
+
+/** Every site in scope, across every page. */
+export function listAllSites(api: ZinnApi): Promise<Site[]> {
+  return listAll<Site>(api, "/v1/sites");
 }
 
 export async function resolveSite(api: ZinnApi, ref?: string): Promise<Site> {

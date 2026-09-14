@@ -78,13 +78,16 @@ export async function runPreflight(opts: {
   const slot: SlotEnvironment = {
     php: phpV?.version ?? site.php_version ?? null,
     phpAvailable: phpV?.available ?? [],
-    phpApplied: phpV?.applied ?? null,
     diskUsedMb: quotaV?.disk_used_mb ?? null,
     diskLimitMb: quotaV?.disk_limit_mb ?? null,
     inodesUsed: quotaV?.inodes_used ?? null,
     inodesLimit: quotaV?.inodes_limit ?? null,
     wordpress: wpV?.installed ? wpV.version || null : null,
-    ready: hostingV ? hostingV.ready : null,
+    // ⛔ W43-81: `/hosting` describes a vendor PACKAGE and our own fleet has none, so it is
+    // unreadable for every fleet site and this was `null` — "could not tell whether the slot has
+    // finished provisioning" on a site that had been active for days. The site's own lifecycle
+    // status answers the same question for every target.
+    ready: hostingV ? hostingV.ready : readyFromStatus(site.status),
     deployTarget: deployV?.target ?? site.deploy_target ?? null,
     features: hostingV?.features ?? [],
     // ⛔ A 404 on /repo means "no repository connected", which is a FACT.
@@ -180,4 +183,12 @@ export function localPhpNote(source: PreflightResult["localPhpSource"]): string 
         "no local php version is known — run `zinnector dev --once` or set it in zinnector.json",
       );
   }
+}
+
+/** Whether a site's lifecycle status means provisioning has finished — `null` when it does not say. */
+export function readyFromStatus(status: string | undefined): boolean | null {
+  const s = (status ?? "").toLowerCase();
+  if (s === "active" || s === "suspended") return true;
+  if (s === "pending" || s === "provisioning") return false;
+  return null;
 }

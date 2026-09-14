@@ -18,13 +18,14 @@ import {
   openInBrowser,
   pkce,
   pollForToken,
+  revokeRefreshToken,
   startDeviceFlow,
   tokenExpiryMs,
 } from "../lib/oidc.js";
 import { confirm, isInteractive, secret } from "../lib/prompt.js";
-import { listAllSites } from "../lib/resolve.js";
+import { listAll, listAllSites } from "../lib/resolve.js";
 import { data, heading, log, pc, spinner, table, orDash } from "../lib/ui.js";
-import type { Invitation, Me, Paged, PrincipalResponse } from "../lib/types.js";
+import type { Invitation, Me, PrincipalResponse } from "../lib/types.js";
 
 /** Read `GET /v1/me` (a person) into the flat shape the rest of the CLI renders. */
 export function flattenMe(raw: PrincipalResponse): Me {
@@ -75,11 +76,24 @@ export function isCollaboratorOnly(memberships: readonly { role: string }[]): bo
   return memberships.length > 0 && memberships.every((m) => m.role === "site_collaborator");
 }
 
+/**
+ * The profile a subcommand was asked for.
+ *
+ * ⛔⛔ W43-81: the ROOT program declares `--profile` too, and commander gives an option to the
+ * root wherever it appears on the line — so `zinnector login --profile ci` set the ROOT's
+ * value and `login` saw its own default, `"default"`. Measured on this machine: signing in a
+ * second identity as `--profile devtool` silently OVERWROTE the existing default sign-in, and
+ * `logout --profile x` removed `default`. Both spellings are honoured, the root's first.
+ */
+export function profileFrom(program: Command, own: string | undefined): string | undefined {
+  return (program.opts()["profile"] as string | undefined) ?? own;
+}
+
 export function registerAuth(program: Command): void {
   program
     .command("login")
     .description("sign in — with your own account in the browser, or with an API key")
-    .option("--profile <name>", "store under a named profile", "default")
+    .option("--profile <name>", "store under a named profile (default: default)")
     .option("--api <url>", "API base URL", DEFAULT_API)
     .option("--api-key", "paste a per-organisation API key instead of signing in as yourself")
     .option(
@@ -109,13 +123,14 @@ Two ways in, and they mean different things:
 `,
     )
     .action(
-      async (opts: {
-        profile: string;
+      async (raw: {
+        profile?: string;
         api: string;
         apiKey?: boolean;
         issuer: string;
         browser: boolean;
       }) => {
+        const opts = { ...raw, profile: profileFrom(program, raw.profile) ?? "default" };
         const useKey = Boolean(opts.apiKey) || stdinHoldsAKey();
         if (useKey) {
           await loginWithApiKey(opts);
@@ -128,20 +143,38 @@ Two ways in, and they mean different things:
   program
     .command("logout")
     .description("forget a stored sign-in")
-    .option("--profile <name>", "which profile to forget", "default")
-    .action((opts: { profile: string }) => {
-      const removed = removeProfile(opts.profile);
-      if (!removed) {
+    .option("--profile <name>", "which profile to forget (default: default)")
+    .action(async (raw: { profile?: string }) => {
+      const name = profileFrom(program, raw.profile) ?? "default";
+      const stored = readConfig().profiles[name];
+      const removed = removeProfile(name);
+      if (!removed || !stored) {
         throw new ZinnectorError({
-          message: `no stored credential for profile “${opts.profile}”`,
+          message: `no stored credential for profile “${name}”`,
           detail: `Known profiles: ${Object.keys(readConfig().profiles).join(", ") || "none"}.`,
           remedy: "zinnector login",
         });
       }
-      log.ok(`signed out of profile “${opts.profile}”`);
-      log.dim(
-        "  An API key still exists on the platform — revoke it in the dashboard if it is no longer needed.",
-      );
+      log.ok(`signed out of profile “${name}”`);
+      // ⛔ W43-81: this told EVERY profile "an API key still exists on the platform — revoke
+      // it", including a person signed in through the browser, who has no key to revoke. A
+      // person's session is ended at the identity provider; a key's lives on the dashboard.
+      if (stored.kind === "oidc" && stored.refresh_token && stored.issuer && stored.client_id) {
+        const ended = await revokeRefreshToken({
+          issuer: stored.issuer,
+          clientId: stored.client_id,
+          refreshToken: stored.refresh_token,
+        });
+        if (ended) log.dim("  the sign-in session was ended on the sign-in service as well");
+        else
+          log.warn(
+            "the sign-in service did not confirm the session ended — it lapses on its own, or end it under your account's sessions",
+          );
+      } else {
+        log.dim(
+          "  The API key itself still exists on the platform — revoke it under Developer → API keys if it is no longer needed.",
+        );
+      }
     });
 
   program
@@ -150,7 +183,8 @@ Two ways in, and they mean different things:
     .option("--profile <name>", "use a named profile")
     .option("--scopes", "list the permissions an API key carries")
     .option("--json", "machine-readable output")
-    .action(async (opts: { profile?: string; scopes?: boolean; json?: boolean }) => {
+    .action(async (raw: { profile?: string; scopes?: boolean; json?: boolean }) => {
+      const opts = { ...raw, profile: profileFrom(program, raw.profile) };
       const creds = resolveCredentials(opts.profile);
       const api = new ZinnApi(creds);
 
@@ -162,18 +196,37 @@ Two ways in, and they mean different things:
         me = flattenMe(await api.get<PrincipalResponse>("/v1/me"));
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 403) throw error;
-        const orgs = await api.get<{ data?: { id?: string; name?: string }[] }>("/v1/orgs");
-        const rows = orgs.data ?? [];
+        // A key that may not list organisations (403) is still a working key; say what is
+        // known — the org it was stored against at sign-in — rather than failing whoami.
+        const rows = await listAll<{ id?: string; name?: string }>(api, "/v1/orgs").catch(
+          (inner: unknown) => {
+            if (inner instanceof ApiError && inner.status === 403) return null;
+            throw inner;
+          },
+        );
         // ⛔ The FIRST org is not "the key's org": `/v1/orgs` returns the whole subtree a
         // reseller can see. With more than one we say how many rather than choose (§2.44).
         me =
-          rows.length === 1
-            ? { org_id: rows[0]?.id, org_name: rows[0]?.name }
-            : { org_name: `${rows.length} organisations in scope` };
+          rows === null
+            ? { org_name: "not listable with this key's scopes" }
+            : rows.length === 1
+              ? { org_id: rows[0]?.id, org_name: rows[0]?.name }
+              : { org_name: `${rows.length} organisations in scope` };
       }
 
       const collaborator = isCollaboratorOnly(me.memberships ?? []);
       const sites = collaborator ? await listAllSites(api) : [];
+      // ⛔ W43-81 (D25918): this printed a person's memberships as a comma-joined run of bare
+      // UUIDs with no role — eight of them on the verify account — so "who am I and what can I
+      // reach" was answered with nothing a person could read. Names come from `/v1/orgs`, which
+      // a collaborator cannot list; its refusal falls back to the ids rather than failing whoami.
+      const orgNames = new Map<string, string>();
+      if (api.isPerson && (me.memberships?.length ?? 0) > 0 && !collaborator) {
+        const orgs = await listAll<{ id: string; name?: string }>(api, "/v1/orgs").catch(() => []);
+        for (const o of orgs) if (o.name) orgNames.set(o.id, o.name);
+      }
+      // A key's scopes are readable only through `/v1/api-keys`, matched on the key's prefix.
+      const keyScopes = opts.scopes && !api.isPerson ? await readKeyScopes(api) : undefined;
 
       if (opts.json) {
         data(
@@ -204,12 +257,12 @@ Two ways in, and they mean different things:
           api.isPerson
             ? collaborator
               ? `a site collaborator ${pc.dim("(you see only the sites shared with you)")}`
-              : "a member of your organisation"
+              : "a person, signed in through the browser"
             : `an organisation API key ${pc.dim("(never narrowed to one site)")}`,
         ],
         [
-          "organisation",
-          orDash(me.org_name ?? me.org_id ?? me.memberships?.map((m) => m.org_id).join(", ")),
+          me.memberships && me.memberships.length > 1 ? "organisations" : "organisation",
+          organisationCell(me, orgNames),
         ],
         ["mode", api.isSandbox ? pc.yellow("sandbox (zdk_test_)") : pc.green("live")],
         [
@@ -219,6 +272,12 @@ Two ways in, and they mean different things:
             : `profile “${creds.profile}”`,
         ],
       ]);
+
+      if ((me.memberships?.length ?? 0) > 1 && !collaborator) {
+        log.plain("");
+        for (const m of me.memberships ?? [])
+          log.plain(`  ${pc.dim("·")} ${organisationLine(m, orgNames)}`);
+      }
 
       if (collaborator) {
         log.plain("");
@@ -238,14 +297,26 @@ Two ways in, and they mean different things:
 
       if (opts.scopes) {
         log.plain("");
-        const perms = me.permissions ?? [];
-        if (perms.length === 0) {
-          log.warn(
-            "this credential reported no permissions — that may mean it carries none, or that the API does not expose them here",
+        // ⛔ W43-81 (D25918): this read `me.permissions`, a field nothing ever filled — `/v1/me`
+        // has no such field and a key never reaches `/v1/me` — so `--scopes` printed "reported no
+        // permissions" for every credential, including an owner's. A PERSON's access is their
+        // role in each organisation; a KEY's is its scope list.
+        if (api.isPerson) {
+          log.dim(
+            "  scopes belong to API keys — a signed-in person acts with their ROLE in each organisation (shown above).",
           );
+        } else if (keyScopes === null) {
+          log.warn("this key cannot read its own scopes");
+          log.dim(
+            "  Scopes are listed by GET /v1/api-keys, which needs `apikeys.manage`. The dashboard shows them under Settings → API keys.",
+          );
+        } else if (keyScopes === undefined) {
+          log.warn("this key is not among the keys it can list, so its scopes cannot be shown");
+        } else if (keyScopes.length > 0) {
+          log.dim(`  ${keyScopes.length} scopes`);
+          for (const p of keyScopes.slice().sort()) log.plain(`  ${pc.dim("·")} ${p}`);
         } else {
-          log.dim(`  ${perms.length} permissions`);
-          for (const p of perms.slice().sort()) log.plain(`  ${pc.dim("·")} ${p}`);
+          log.warn("this key carries no scopes");
         }
       }
 
@@ -256,6 +327,37 @@ Two ways in, and they mean different things:
       }
       log.plain("");
     });
+}
+
+/** One line per membership: the organisation's name, its id, and the role held there. */
+function organisationLine(m: { org_id: string; role: string }, names: Map<string, string>): string {
+  const name = names.get(m.org_id);
+  return name ? `${name}  ${pc.dim(`${m.role} · ${m.org_id}`)}` : `${m.org_id}  ${pc.dim(m.role)}`;
+}
+
+function organisationCell(me: Me, names: Map<string, string>): string {
+  const ms = me.memberships ?? [];
+  if (ms.length === 1 && ms[0]) return organisationLine(ms[0], names);
+  if (ms.length > 1) return `${ms.length} ${pc.dim("— listed below")}`;
+  return orDash(me.org_name ?? me.org_id);
+}
+
+/**
+ * The scopes of the key making this request, or `null` when the key may not list keys.
+ * The secret is never sent anywhere new: the match is on the public prefix the engine returns.
+ */
+async function readKeyScopes(api: ZinnApi): Promise<string[] | null | undefined> {
+  const token = api.credentials.token;
+  try {
+    const keys = await listAll<{ prefix?: string; scopes?: string[] }>(api, "/v1/api-keys");
+    // A key is `zdk_<mode>_<prefix>_<secret>`; the engine's `prefix` is the third segment, not
+    // the start of the string (measured: `zdk_live_f8784afe11097472_…`).
+    const mine = keys.find((k) => k.prefix && token.split("_")[2] === k.prefix);
+    return mine ? (mine.scopes ?? []) : undefined;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return null;
+    throw error;
+  }
 }
 
 async function loginWithApiKey(opts: { profile: string; api: string }): Promise<void> {
@@ -273,8 +375,15 @@ async function loginWithApiKey(opts: { profile: string; api: string }): Promise<
   // ⛔ Verify BEFORE writing. Storing an unverified token means the failure surfaces on
   // some unrelated command later, with no reason to connect it back to this moment.
   const api = new ZinnApi({ token, api: opts.api, source: "profile", profile: opts.profile });
-  const orgs = await api.get<{ data?: { id?: string; name?: string }[] }>("/v1/orgs");
-  const rows = orgs.data ?? [];
+  // ⛔ W43-81: a 403 here is a key that AUTHENTICATED and may not list organisations — a CI
+  // key scoped to `sites.view` is exactly that, and was refused sign-in outright ("your API key
+  // does not carry the permission"). Only a 401 says the key itself is wrong.
+  const rows = await listAll<{ id?: string; name?: string }>(api, "/v1/orgs").catch(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status === 403) return [];
+      throw error;
+    },
+  );
   const label = rows.length === 1 ? rows[0]?.name : `${rows.length} organisations`;
 
   saveProfile(opts.profile, {
@@ -291,6 +400,9 @@ async function loginWithApiKey(opts: { profile: string; api: string }): Promise<
     log.warn("this is a SANDBOX key — nothing you do with it touches live sites");
   }
   log.dim(`  stored in ${CONFIG_PATH} (mode 600) as profile “${opts.profile}”`);
+  if (readConfig().current !== opts.profile) {
+    log.dim(`  not the current profile — use it with ${pc.cyan(`--profile ${opts.profile}`)}`);
+  }
   log.plain("");
   log.step(`next: ${pc.cyan("zinnector sites")}`);
   log.plain("");
@@ -370,6 +482,9 @@ async function loginAsPerson(opts: {
   log.plain("");
   log.ok(`signed in as ${pc.bold(me.email ?? me.name ?? "your account")}`);
   log.dim(`  stored in ${CONFIG_PATH} (mode 600) as profile “${opts.profile}”`);
+  if (readConfig().current !== opts.profile) {
+    log.dim(`  not the current profile — use it with ${pc.cyan(`--profile ${opts.profile}`)}`);
+  }
   if (!tokens.refresh_token) {
     log.warn(
       "no refresh token was issued — you will need to sign in again when this session lapses",
@@ -388,11 +503,9 @@ async function loginAsPerson(opts: {
 
 /** Show the person's pending invitations and, interactively, accept them one by one. */
 export async function offerPendingInvitations(api: ZinnApi, me: Me): Promise<number> {
-  const res = await api
-    .get<Paged<Invitation> | Invitation[]>("/v1/members/invitations/mine")
-    .catch(() => null);
-  if (!res) return 0;
-  const invitations = Array.isArray(res) ? res : (res.results ?? res.items ?? res.data ?? []);
+  const invitations = await listAll<Invitation>(api, "/v1/members/invitations/mine").catch(
+    () => [] as Invitation[],
+  );
   if (invitations.length === 0) return 0;
 
   log.plain("");

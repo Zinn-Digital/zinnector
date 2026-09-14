@@ -23,18 +23,64 @@ import type { SiteRepo } from "../lib/types.js";
  * repository connected", so this command offers the second in the same breath.
  */
 
+/** The dashboard screen where a git account is connected. */
+const CONNECTIONS_URL = "https://app.zinndigital.com/connections";
+
+/**
+ * Which of the organisation's connected git accounts a repository on `host` deploys through.
+ *
+ * ⛔ W43-81: this used to send the remote's HOST as the provider — `github` for any github.com
+ * remote. But a GitHub repository can be connected two ways, and the one the owner ruled the
+ * front door (2026-08-26) is the GitHub App install, stored as `github_app`. A customer who had
+ * done exactly that was told "No github account is connected", because the token-based
+ * `github` connection is a different row. So ask the platform which accounts exist, in its own
+ * preference order (`git_deploy.PROVIDER_ORDER`: the app before a token), and refuse with the
+ * screen to fix it on when there is none — never guess.
+ */
+export async function connectedProvider(
+  api: ZinnApi,
+  orgId: string,
+  host: "github" | "gitlab" | null,
+): Promise<string> {
+  const candidates =
+    host === "gitlab"
+      ? ["gitlab"]
+      : host === "github"
+        ? ["github_app", "github"]
+        : ["github_app", "github", "gitlab"];
+  for (const provider of candidates) {
+    const rows = await api
+      .request<{ data?: unknown[] }>(`/v1/connections/${provider}`, { org: orgId })
+      .catch(() => null);
+    if (rows?.data && rows.data.length > 0) return provider;
+  }
+  throw new ZinnectorError({
+    message:
+      host === "gitlab"
+        ? "your organisation has no GitLab account connected"
+        : host === "github"
+          ? "your organisation has no GitHub account connected"
+          : "your organisation has no git account connected",
+    detail: `Connect one under Integrations → Code hosting (${CONNECTIONS_URL}) — for GitHub, install the Zinn Deploy app on the account that owns the repository — then run this again.`,
+    remedy: CONNECTIONS_URL,
+  });
+}
+
 export function registerLink(program: Command): void {
   program
     .command("link [site]")
     .description("point this project at a hosting slot (and connect its repository)")
     .option("--repo <owner/name>", "connect this repository to the site on the platform")
-    .option("--provider <github|gitlab>", "git provider, when it cannot be inferred")
+    .option(
+      "--provider <name>",
+      "the connected account to deploy through: github_app, github or gitlab (default: the one your organisation has connected)",
+    )
     .option("--branch <name>", "branch a push deploys from")
     .option("--no-repo", "only write zinnector.json; do not touch the platform")
     .action(
       async (
         ref: string | undefined,
-        opts: { repo?: string; provider?: string; branch?: string; repo_?: boolean },
+        opts: { repo?: string | false; provider?: string; branch?: string },
       ) => {
         const api = ZinnApi.fromEnv(program.opts()["profile"]);
         const project = findProject() ?? null;
@@ -80,7 +126,11 @@ export function registerLink(program: Command): void {
         );
         log.dim(`  written to ${loaded.path} — commit it so everyone deploys to the same slot`);
 
-        if (opts.repo_ === false) return;
+        // ⛔ W43-81 (D25915): commander folds `--no-repo` into `repo: false` — there is no
+        // `repo_` key. This read `opts.repo_ === false`, which is never true, so `--no-repo`
+        // ("do not touch the platform") went on to PUT a repository connection from the git
+        // remote. Measured on production: the PUT was sent and refused.
+        if (opts.repo === false) return;
 
         // The platform side. Already connected? Say so and stop; silently
         // re-writing someone's deploy configuration is not a link.
@@ -125,15 +175,8 @@ export function registerLink(program: Command): void {
         }
 
         const url = await originUrl(loaded.dir).catch(() => null);
-        const inferred = url ? parseRemote(url)?.provider : null;
-        const provider = opts.provider ?? inferred;
-        if (!provider) {
-          throw new ZinnectorError({
-            message: "could not tell whether that repository is on GitHub or GitLab",
-            detail: "The remote URL did not name a host we recognise.",
-            remedy: `zinnector link --repo ${target} --provider github`,
-          });
-        }
+        const host = url ? parseRemote(url)?.provider : null;
+        const provider = opts.provider ?? (await connectedProvider(api, site.org_id, host ?? null));
 
         const branch = opts.branch ?? (await currentBranch(loaded.dir).catch(() => "main"));
         const written = await api.put<SiteRepo>(`/v1/sites/${site.id}/repo`, {
