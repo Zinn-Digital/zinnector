@@ -46,6 +46,29 @@ export class PlaygroundRuntime implements Runtime {
   readonly name = "playground" as const;
   readonly label = "WordPress Playground (WASM, no Docker)";
 
+  /**
+   * Say, out loud, that this runtime does not import `database.sql`.
+   *
+   * ⛔⛔ **The silence was the defect, not the limitation.** `zinnector pull` now writes the
+   * site's database to the project root and prints *"zinnector dev imports database.sql on
+   * first start"* — which is true of the Docker runtime and false of this one, and
+   * `playground` is the DEFAULT `zinnector clone` writes into every new project file. A
+   * developer would therefore pull a site, start it, see an empty WordPress, and have no way
+   * to tell a runtime that cannot import from a pull that did not work. Two words of output
+   * turn a puzzle into a choice.
+   *
+   * ⚠️ **Scoped to what this repository knows.** The claim made is about OUR code — the
+   * database import is implemented in the Docker runtime's WP-CLI container and nowhere
+   * else — and not about what WordPress Playground could be made to do. A sentence
+   * asserting a vendor's capability is a sentence nobody here re-measures (§2.2).
+   */
+  private sayTheDumpIsNotImported(dir: string): void {
+    if (!existsSync(join(dir, "database.sql"))) return;
+    log.warn("database.sql is here, and this runtime does not import it");
+    log.dim("  The database import runs through WP-CLI on the Docker runtime.");
+    log.dim("  Run it with the site's own content:  zinnector dev --runtime docker");
+  }
+
   async available(): Promise<RuntimeAvailability> {
     if (existsSync(ENTRY)) return { ok: true };
     return {
@@ -131,6 +154,7 @@ export class PlaygroundRuntime implements Runtime {
 
   async start(opts: StartOptions): Promise<RuntimeHandle> {
     await this.ensure({ yes: true });
+    this.sayTheDumpIsNotImported(opts.dir);
     const args = this.args(opts);
     const toolchain = await resolveToolchain();
     const child = spawn(toolchain.node, [ENTRY, ...args], {

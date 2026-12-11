@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type { Readable } from "node:stream";
 import { ZinnectorError } from "../lib/errors.js";
-import { log, spinner } from "../lib/ui.js";
+import { log, pc, spinner } from "../lib/ui.js";
 import { detectProject, mountPlan } from "../lib/detect.js";
 import type {
   Runtime,
@@ -199,6 +200,13 @@ export class DockerRuntime implements Runtime {
     const installed = await wp(["core", "is-installed"]);
     if (installed.code === 0) return;
 
+    // ⭐ W43-95 — the site's OWN database, if `zinnector pull` brought one down. A
+    // developer given one site pulls it and then wants to look at their change against the
+    // real content; installing a blank WordPress over a dump that is sitting in the project
+    // root is the version of this feature that produces a producer with nothing consuming
+    // it (§2.38). Importing is tried FIRST and a blank install is the fallback.
+    if (await this.importDatabase(dir, opts, url)) return;
+
     const spin = spinner("installing WordPress");
     const res = await wp([
       "core",
@@ -219,6 +227,81 @@ export class DockerRuntime implements Runtime {
       return;
     }
     spin.succeed("WordPress installed  admin / admin");
+  }
+
+  /**
+   * Import `database.sql` — the live site's database, as `zinnector pull` left it.
+   *
+   * ⛔ **Only when WordPress is NOT yet installed.** The caller has already asked
+   * `wp core is-installed` and returned on success, so this cannot run over a database a
+   * developer has been working in. That ordering is the whole safety argument: a re-run of
+   * `zinnector dev` must never silently discard local work, and an import is destructive to
+   * whatever it lands on.
+   *
+   * ⛔ **`search-replace` afterwards is not optional.** A WordPress database carries its own
+   * absolute site URL in `wp_options` and inside serialised option blobs; imported
+   * untouched, the local site redirects every request straight back to the customer's LIVE
+   * domain — so a developer would appear to have pulled nothing, would be editing a local
+   * copy they never see, and could log in to *production* believing it was localhost.
+   * `wp search-replace` is used rather than SQL because it re-serialises PHP arrays
+   * correctly; a `sed` over the dump corrupts every serialised string whose length prefix
+   * no longer matches.
+   *
+   * ⛔ **Reported and never fatal.** The containers are up and the files are mounted; a
+   * failed import should land the developer on the install wizard with a sentence saying
+   * why, not abort a working local site.
+   *
+   * @returns whether the site now has the customer's own content in it.
+   */
+  private async importDatabase(dir: string, opts: StartOptions, url: string): Promise<boolean> {
+    const dump = join(opts.dir, "database.sql");
+    if (!existsSync(dump)) return false;
+
+    const compose = ["compose", "-f", join(dir, "docker-compose.yml"), "-p", projectName(opts.dir)];
+    const spin = spinner("importing database.sql");
+    // ⛔ Piped on STDIN rather than mounted: `docker compose run` mounts are fixed by the
+    // compose file, and the dump lives in the project root, which is NOT one of the mount
+    // points (only `wp-content` is). Streaming it in needs no compose change and no
+    // temporary copy of a file that holds real people's personal data.
+    const imported = await captureStdin(
+      "docker",
+      [...compose, "run", "--rm", "-T", "wpcli", "wp", "db", "import", "-"],
+      createReadStream(dump),
+      900_000,
+    );
+    if (imported.code !== 0) {
+      spin.fail("database.sql could not be imported");
+      log.dim(
+        `  ${(imported.stderr || imported.stdout).trim().split("\n").slice(-2).join(" ").slice(0, 240)}`,
+      );
+      log.dim("  Starting a blank WordPress instead — your files are still mounted.");
+      return false;
+    }
+
+    const live = await capture(
+      "docker",
+      [...compose, "run", "--rm", "wpcli", "wp", "option", "get", "siteurl"],
+      120_000,
+    );
+    const from = live.stdout.trim();
+    if (live.code === 0 && from && from !== url) {
+      const swapped = await capture(
+        "docker",
+        [...compose, "run", "--rm", "wpcli", "wp", "search-replace", from, url, "--all-tables"],
+        600_000,
+      );
+      if (swapped.code !== 0) {
+        // ⛔ The import SUCCEEDED and the URLs did not move, which is the one outcome that
+        // must never be reported as success: every local request would bounce to the live
+        // site. Say exactly that, and say what to run.
+        spin.fail("the database was imported but its URLs still point at the live site");
+        log.dim(`  Run: docker compose run --rm wpcli wp search-replace ${from} ${url}`);
+        return true;
+      }
+    }
+    spin.succeed(`imported database.sql  ${pc.dim(`${from || "the site"} → ${url}`)}`);
+    log.dim("  Log in with the site's own WordPress accounts — admin/admin was not created.");
+    return true;
   }
 
   /**
@@ -351,6 +434,45 @@ function capture(cmd: string, args: string[], timeoutMs = 30_000): Promise<Captu
     child.stderr?.on("data", (d) => (stderr += String(d)));
     const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     timer.unref?.();
+    child.once("error", () => {
+      clearTimeout(timer);
+      resolveResult({ code: 127, stdout, stderr });
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      resolveResult({ code: code ?? 1, stdout, stderr });
+    });
+  });
+}
+
+/**
+ * `capture`, but the child reads its stdin from a stream.
+ *
+ * ⛔ Its own function rather than an option on `capture`, so that the "never write a
+ * customer's database to a temporary file" decision has somewhere to live: the dump is
+ * real personal data, and copying it into `/tmp` to hand a container a path would leave it
+ * there after the command exits, outside the `.gitignore` that protects the original.
+ */
+function captureStdin(
+  cmd: string,
+  args: string[],
+  input: Readable,
+  timeoutMs = 30_000,
+): Promise<Captured> {
+  return new Promise((resolveResult) => {
+    const child = spawn(cmd, args, { stdio: ["pipe", "pipe", "pipe"], shell: false });
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (d) => (stdout += String(d)));
+    child.stderr?.on("data", (d) => (stderr += String(d)));
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    timer.unref?.();
+    // ⛔ An EPIPE here is normal, not exceptional: the child may refuse the dump and exit
+    // while we are still writing. Unhandled it becomes an uncaught error that takes the
+    // whole CLI down, hiding the message the child printed saying WHY it refused.
+    input.on("error", () => child.stdin?.destroy());
+    child.stdin?.on("error", () => input.destroy());
+    input.pipe(child.stdin!);
     child.once("error", () => {
       clearTimeout(timer);
       resolveResult({ code: 127, stdout, stderr });

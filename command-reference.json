@@ -1,5 +1,5 @@
 {
-  "version": "0.1.6",
+  "version": "0.1.8",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -192,7 +192,7 @@
     },
     {
       "name": "sites",
-      "usage": "zinnector sites [options]",
+      "usage": "zinnector sites [options] [command]",
       "description": "list the sites this key can see",
       "arguments": [],
       "options": [
@@ -205,7 +205,26 @@
           "description": "only sites in this status"
         }
       ],
-      "subcommands": [],
+      "subcommands": [
+        {
+          "name": "sites servers",
+          "usage": "zinnector sites servers [options]",
+          "description": "list the cloud servers this key can see",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector sites servers",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "\nServers  ·  1\n───────────────\nserver      status  power    plan   zone\nweb-london  active  running  cx22   lon1\n"
+          }
+        }
+      ],
       "example": {
         "command": "zinnector sites",
         "output": "\nSites  ·  12\n─────────────\ndomain          status  php      target  id\nexample-2.com   active  php —    fleet   01a00000-0000-7000-8000-000000000000\nexample-3.com   active  php —    fleet   01a00001-0000-7000-8000-000000000001\nexample-4.com   active  php —    fleet   01a00002-0000-7000-8000-000000000002\nexample-5.com   active  php 8.5  fleet   01a00003-0000-7000-8000-000000000003\nexample-6.com   active  php —    fleet   01a00004-0000-7000-8000-000000000004\nexample.com     active  php 8.4  fleet   01a00005-0000-7000-8000-000000000005\nexample-7.com   active  php —    fleet   01a00006-0000-7000-8000-000000000006\nexample-8.com   active  php 8.5  fleet   01a00007-0000-7000-8000-000000000007\nexample-9.com   active  php 8.5  fleet   01a00008-0000-7000-8000-000000000008\nexample-10.com  active  php 8.5  fleet   01a00009-0000-7000-8000-000000000009\nexample-11.com  active  php 8.5  fleet   01a00010-0000-7000-8000-000000000010\nexample-12.com  active  php 8.5  fleet   01a00011-0000-7000-8000-000000000011\n",
@@ -252,7 +271,7 @@
           "name": "email",
           "required": true,
           "variadic": false,
-          "description": "who to give access to — they are emailed an invitation if they have no account yet"
+          "description": "who to give access to — they are emailed an invitation to accept"
         }
       ],
       "options": [
@@ -460,6 +479,10 @@
           "description": "leave wp-content/uploads (media) behind"
         },
         {
+          "flags": "--no-database",
+          "description": "leave the site's database behind — take the files only"
+        },
+        {
           "flags": "--live-config",
           "description": "also write wp-config.php — it holds the LIVE database credentials"
         },
@@ -517,6 +540,10 @@
         {
           "flags": "--no-uploads",
           "description": "leave wp-content/uploads (media) behind"
+        },
+        {
+          "flags": "--no-database",
+          "description": "leave the site's database behind — take the files only"
         },
         {
           "flags": "--live-config",
@@ -1183,7 +1210,7 @@
     },
     {
       "name": "mail",
-      "usage": "zinnector mail [options]",
+      "usage": "zinnector mail [options] [command]",
       "description": "list mail services",
       "arguments": [],
       "options": [
@@ -1192,7 +1219,33 @@
           "description": "machine-readable output"
         }
       ],
-      "subcommands": [],
+      "subcommands": [
+        {
+          "name": "mail boxes",
+          "usage": "zinnector mail boxes [options] <domain>",
+          "description": "list the mailboxes on a domain",
+          "arguments": [
+            {
+              "name": "domain",
+              "required": true,
+              "variadic": false,
+              "description": "the domain, e.g. example.com"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector mail boxes example.com",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "\nMailboxes — example.com  ·  1\n─────────────────────────────────\naddress         status  used\nhi@example.com  active  12/5120 MB\n"
+          }
+        }
+      ],
       "example": {
         "command": "zinnector mail",
         "output": "\nMail services  ·  0\n────────────────────\n\n● no mail services\n",
@@ -1202,13 +1255,13 @@
     {
       "name": "bulk",
       "usage": "zinnector bulk [options] <operation>",
-      "description": "run one operation across many sites (cache_purge, malware_scan, sitemap, block_ip)",
+      "description": "run one operation across many sites (cache_purge, malware_scan, block_ip)",
       "arguments": [
         {
           "name": "operation",
           "required": true,
           "variadic": false,
-          "description": "what to run on every selected site: cache_purge, malware_scan, sitemap or block_ip"
+          "description": "what to run on every selected site: cache_purge, malware_scan or block_ip"
         }
       ],
       "options": [
@@ -1288,6 +1341,88 @@
         "command": "ZINN_MCP_TOKEN=zmcp_live_… zinnector mcp",
         "note": "started BY an AI client such as Claude Desktop, never by hand — it speaks MCP on stdin and stdout. Proven from Claude Code 2.1.270 against the live server on 2026-09-12",
         "output": "zinnector 0.1.4: MCP bridge to https://api.zinndigital.com/v1/mcp"
+      }
+    },
+    {
+      "name": "api",
+      "usage": "zinnector api [options] [command]",
+      "description": "call any API operation by its operationId (generated from the OpenAPI spec)",
+      "arguments": [],
+      "options": [],
+      "subcommands": [
+        {
+          "name": "api list",
+          "usage": "zinnector api list [options] [text]",
+          "description": "list the API operations",
+          "arguments": [
+            {
+              "name": "text",
+              "required": false,
+              "variadic": false,
+              "description": "only operations whose id, path, tag or summary contain this"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector api list dns",
+            "note": "the exact SHAPE the command prints, with example rows; every operation in the OpenAPI spec is listed",
+            "output": "API operations  ·  12\n──────────────────────────\noperation        method  path                                summary\ncreateDnsRecord  POST    /v1/domains/{domainId}/dns/records  Create a DNS record."
+          }
+        },
+        {
+          "name": "api call",
+          "usage": "zinnector api call [options] <operationId>",
+          "description": "call one operation and print the JSON response",
+          "arguments": [
+            {
+              "name": "operationId",
+              "required": true,
+              "variadic": false,
+              "description": "the operationId from `zinnector api list`"
+            }
+          ],
+          "options": [
+            {
+              "flags": "-p, --path <name=value>",
+              "description": "a path parameter (repeatable)",
+              "default": []
+            },
+            {
+              "flags": "-q, --query <name=value>",
+              "description": "a query parameter (repeatable)",
+              "default": []
+            },
+            {
+              "flags": "-d, --data <json|@file|->",
+              "description": "the request body"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "act for this organisation (sent as the organisation header)"
+            },
+            {
+              "flags": "--dry-run",
+              "description": "print the request instead of sending it"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector api call createDnsRecord -p domainId=<id> -d @record.json",
+            "note": "the exact SHAPE the command prints: the JSON response of the operation, unchanged",
+            "output": "{\n  \"id\": \"rec_123\",\n  \"type\": \"A\",\n  \"name\": \"www\"\n}"
+          }
+        }
+      ],
+      "example": {
+        "command": "zinnector api call listSites -q status=active --dry-run",
+        "note": "the exact shape the command prints (the request it would send), from the source; the operation list is generated from the OpenAPI spec",
+        "output": "{\n  \"method\": \"GET\",\n  \"path\": \"/v1/sites\",\n  \"query\": {\n    \"status\": \"active\"\n  }\n}"
       }
     }
   ]

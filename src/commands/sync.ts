@@ -1,10 +1,10 @@
 import type { Command } from "commander";
 import { ZinnApi } from "../lib/api.js";
-import { ZinnectorError } from "../lib/errors.js";
+import { ApiError, ZinnectorError } from "../lib/errors.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
 import { resolveSite } from "../lib/resolve.js";
 import { data, heading, log, orDash, pc, table } from "../lib/ui.js";
-import type { SiteRepoSync } from "../lib/types.js";
+import type { Site, SiteRepo, SiteRepoSync } from "../lib/types.js";
 
 /**
  * `zinnector sync` — two-way sync between a hosted site and its repository (W43-54).
@@ -63,6 +63,27 @@ function render(site: { primary_domain: string; name: string }, sync: SiteRepoSy
       `next: ${pc.cyan("zinnector sync resolve --keep site")} ${pc.dim("or")} ${pc.cyan("--keep repository")}`,
     );
   }
+}
+
+/**
+ * A refusal the server EXPLAINED deserves the command that fixes it, not `zinnector --help`.
+ *
+ * ⛔ W43-81 (D25924): the engine answers 422 *"This GitHub connection has no usable credential.
+ * Reconnect the account and try again."* — a sentence a person can act on — and the CLI printed
+ * `try zinnector --help` underneath it, which lists commands and reconnects nothing. §6 says an
+ * error says what went wrong AND how to fix it; a remedy that cannot fix it is the half that was
+ * missing. The repository is already known here, so the remedy is the literal reconnect command.
+ */
+export async function reconnectRemedy(api: ZinnApi, site: Site, err: unknown): Promise<unknown> {
+  if (!(err instanceof ApiError) || err.status !== 422) return err;
+  if (!/no usable credential|reconnect the account/i.test(err.detail ?? "")) return err;
+  const repo = await api.get<SiteRepo>(`/v1/sites/${site.id}/repo`).catch(() => null);
+  const target = repo?.full_name ? ` --repo ${repo.full_name}` : "";
+  return new ZinnectorError({
+    message: err.message,
+    detail: err.detail,
+    remedy: `zinnector link ${site.primary_domain || site.name}${target}`,
+  });
 }
 
 export function registerSync(program: Command): void {
@@ -135,11 +156,11 @@ Needs a repository connected (${pc.cyan("zinnector link")}) on your own GitHub a
     .action(async (ref: string | undefined, opts: { json?: boolean }) => {
       const api = ZinnApi.fromEnv(program.opts()["profile"]);
       const site = await resolveSite(api, ref);
-      const state = await api.post<SiteRepoSync>(
-        `/v1/sites/${site.id}/repo/sync/run`,
-        {},
-        { timeoutMs: 180_000 },
-      );
+      const state = await api
+        .post<SiteRepoSync>(`/v1/sites/${site.id}/repo/sync/run`, {}, { timeoutMs: 180_000 })
+        .catch(async (err: unknown) => {
+          throw await reconnectRemedy(api, site, err);
+        });
       if (opts.json) return data(JSON.stringify(state, null, 2));
       const latest = state.runs?.[0];
       if (state.state === "conflict" || state.state === "adopt") {

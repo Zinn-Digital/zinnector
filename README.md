@@ -498,7 +498,7 @@ credential     profile “default”
 List the sites this key can see.
 
 ```text
-zinnector sites [options]
+zinnector sites [options] [command]
 ```
 
 | option | what it does | default |
@@ -531,6 +531,34 @@ example-9.com   active  php 8.5  fleet   01a00008-0000-7000-8000-000000000008
 example-10.com  active  php 8.5  fleet   01a00009-0000-7000-8000-000000000009
 example-11.com  active  php 8.5  fleet   01a00010-0000-7000-8000-000000000010
 example-12.com  active  php 8.5  fleet   01a00011-0000-7000-8000-000000000011
+```
+
+#### `zinnector sites servers`
+
+List the cloud servers this key can see.
+
+```text
+zinnector sites servers [options]
+```
+
+| option | what it does | default |
+|---|---|---|
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector sites servers
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+
+Servers  ·  1
+───────────────
+server      status  power    plan   zone
+web-london  active  running  cx22   lon1
 ```
 
 
@@ -604,7 +632,7 @@ zinnector share [options] <site> <email>
 | argument | required | what it is |
 |---|---|---|
 | `site` | yes | the site to share — an id, primary domain or name |
-| `email` | yes | who to give access to — they are emailed an invitation if they have no account yet |
+| `email` | yes | who to give access to — they are emailed an invitation to accept |
 
 | option | what it does | default |
 |---|---|---|
@@ -831,6 +859,7 @@ zinnector pull [options] [site]
 | `--max-age <hours>` | accept the latest backup if it is younger than this | `"24"` |
 | `--full` | the whole document root, WordPress core included (default: wp-content only) |  |
 | `--no-uploads` | leave wp-content/uploads (media) behind |  |
+| `--no-database` | leave the site's database behind — take the files only |  |
 | `--live-config` | also write wp-config.php — it holds the LIVE database credentials |  |
 | `--clean` | empty wp-content before extracting, so deletions on the site are mirrored |  |
 | `--dry-run` | say what would happen and stop |  |
@@ -879,6 +908,7 @@ zinnector clone [options] <site> [dir]
 | `--fresh` | take a new backup rather than using the latest one |  |
 | `--full` | the whole document root, WordPress core included |  |
 | `--no-uploads` | leave wp-content/uploads (media) behind |  |
+| `--no-database` | leave the site's database behind — take the files only |  |
 | `--live-config` | also write wp-config.php — it holds the LIVE database credentials |  |
 | `--yes` | do not ask |  |
 
@@ -1714,7 +1744,7 @@ zinnector dns rm example.com rec_7f3a
 List mail services.
 
 ```text
-zinnector mail [options]
+zinnector mail [options] [command]
 ```
 
 | option | what it does | default |
@@ -1737,10 +1767,42 @@ Mail services  ·  0
 ● no mail services
 ```
 
+#### `zinnector mail boxes`
+
+List the mailboxes on a domain.
+
+```text
+zinnector mail boxes [options] <domain>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `domain` | yes | the domain, e.g. example.com |
+
+| option | what it does | default |
+|---|---|---|
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector mail boxes example.com
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+
+Mailboxes — example.com  ·  1
+─────────────────────────────────
+address         status  used
+hi@example.com  active  12/5120 MB
+```
+
 
 ### `zinnector bulk`
 
-Run one operation across many sites (cache_purge, malware_scan, sitemap, block_ip).
+Run one operation across many sites (cache_purge, malware_scan, block_ip).
 
 ```text
 zinnector bulk [options] <operation>
@@ -1748,7 +1810,7 @@ zinnector bulk [options] <operation>
 
 | argument | required | what it is |
 |---|---|---|
-| `operation` | yes | what to run on every selected site: cache_purge, malware_scan, sitemap or block_ip |
+| `operation` | yes | what to run on every selected site: cache_purge, malware_scan or block_ip |
 
 | option | what it does | default |
 |---|---|---|
@@ -1842,6 +1904,100 @@ ZINN_MCP_TOKEN=zmcp_live_… zinnector mcp
 
 ```text
 zinnector 0.1.4: MCP bridge to https://api.zinndigital.com/v1/mcp
+```
+
+
+### `zinnector api`
+
+Call any API operation by its operationId (generated from the OpenAPI spec).
+
+```text
+zinnector api [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector api call listSites -q status=active --dry-run
+```
+
+**What you see** — the exact shape the command prints (the request it would send), from the source; the operation list is generated from the OpenAPI spec
+
+```text
+{
+  "method": "GET",
+  "path": "/v1/sites",
+  "query": {
+    "status": "active"
+  }
+}
+```
+
+#### `zinnector api list`
+
+List the API operations.
+
+```text
+zinnector api list [options] [text]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `text` | no | only operations whose id, path, tag or summary contain this |
+
+| option | what it does | default |
+|---|---|---|
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector api list dns
+```
+
+**What you see** — the exact SHAPE the command prints, with example rows; every operation in the OpenAPI spec is listed
+
+```text
+API operations  ·  12
+──────────────────────────
+operation        method  path                                summary
+createDnsRecord  POST    /v1/domains/{domainId}/dns/records  Create a DNS record.
+```
+
+#### `zinnector api call`
+
+Call one operation and print the JSON response.
+
+```text
+zinnector api call [options] <operationId>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `operationId` | yes | the operationId from `zinnector api list` |
+
+| option | what it does | default |
+|---|---|---|
+| `-p, --path <name=value>` | a path parameter (repeatable) | `[]` |
+| `-q, --query <name=value>` | a query parameter (repeatable) | `[]` |
+| `-d, --data <json\|@file\|->` | the request body |  |
+| `--org <id>` | act for this organisation (sent as the organisation header) |  |
+| `--dry-run` | print the request instead of sending it |  |
+
+**Example**
+
+```bash
+zinnector api call createDnsRecord -p domainId=<id> -d @record.json
+```
+
+**What you see** — the exact SHAPE the command prints: the JSON response of the operation, unchanged
+
+```text
+{
+  "id": "rec_123",
+  "type": "A",
+  "name": "www"
+}
 ```
 
 
@@ -2030,10 +2186,10 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.6**, MIT-licensed, requiring
-Node `>=24.18.1`.
+currently **v0.1.8**, MIT-licensed, requiring
+Node `>=24.22.2`.
 
-It ships 15 command groups: `ai`, `auth`, `bulk`, `check`, `dev`, `domains`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
+It ships 17 command groups: `ai`, `api`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
 
 Issues and pull requests are welcome here. The CLI is built on the public
 [Zinn Digital API](https://zinndigital.com/developers); nothing in it needs access to

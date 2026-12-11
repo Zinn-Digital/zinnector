@@ -5,7 +5,6 @@ import { data, heading, log, mb, orDash, pc, table } from "../lib/ui.js";
 import type {
   SiteDatabase,
   SiteDeploy,
-  SiteHosting,
   SitePhpVersion,
   SiteQuota,
   SiteWordPress,
@@ -83,9 +82,8 @@ export function registerSites(program: Command): void {
       // site on our own fleet returns 404 for `hosting`, which is a fact about
       // the site, not a failure of the command (CLAUDE.md §2.44 — distinguish
       // "nothing to show" from "could not see").
-      const [php, hosting, quota, db, deploy, wp] = await Promise.allSettled([
+      const [php, quota, db, deploy, wp] = await Promise.allSettled([
         api.get<SitePhpVersion>(`/v1/sites/${site.id}/php-version`),
-        api.get<SiteHosting>(`/v1/sites/${site.id}/hosting`),
         api.get<SiteQuota>(`/v1/sites/${site.id}/quota`),
         api.get<SiteDatabase>(`/v1/sites/${site.id}/database`),
         api.get<SiteDeploy>(`/v1/sites/${site.id}/deploy`),
@@ -101,7 +99,6 @@ export function registerSites(program: Command): void {
             {
               site,
               php: val(php),
-              hosting: val(hosting),
               quota: val(quota),
               database: val(db),
               deploy: val(deploy),
@@ -197,9 +194,6 @@ export function registerSites(program: Command): void {
 
       // Name what could NOT be read, rather than leaving a silent gap.
       const unread: string[] = [];
-      // A fleet site has no vendor hosting package by design (spec: it answers 404), so naming
-      // it as "not readable" reported a normal state as a gap on every site on our own fleet.
-      if (!val(hosting) && site.deploy_target !== "fleet") unread.push("hosting package");
       if (!phpV) unread.push("php");
       if (!q) unread.push("quota");
       if (!d) unread.push("deploy");

@@ -38,10 +38,7 @@ export function registerShare(program: Command): void {
   program
     .command("share")
     .argument("<site>", "the site to share — an id, primary domain or name")
-    .argument(
-      "<email>",
-      "who to give access to — they are emailed an invitation if they have no account yet",
-    )
+    .argument("<email>", "who to give access to — they are emailed an invitation to accept")
     .description("give one person access to ONE site — a developer, a designer, a client")
     .requiredOption("--role <role>", `what they may do: ${ROLES.join(", ")}`)
     .requiredOption("--reason <text>", "why they need it — kept with the grant for the audit trail")
@@ -52,8 +49,9 @@ export function registerShare(program: Command): void {
       `
   ${pc.dim("$")} zinnector share client.example.com dev@studio.example --role editor --reason "Theme rebuild" --until 2026-12-31
 
-They see this site and nothing else you host. If they have no account yet they are
-emailed an invitation and the site is theirs the moment they accept — they then run
+They see this site and nothing else you host. Unless they are already in your
+organisation they are emailed an invitation, and the site is theirs the moment they
+accept it (an existing account must accept too) — they then run
 ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull")} to start work.
 
   viewer   read the site, its metrics, logs and backups list
@@ -92,7 +90,7 @@ ${pc.cyan("zinnector login")} on their own machine and ${pc.cyan("zinnector pull
         heading(`Shared ${site.primary_domain || site.name}`, site.id);
         if (created.status === "pending") {
           log.ok(`invited ${pc.bold(created.email)} as ${created.role}`);
-          log.dim("  They have no account yet, so an invitation has been emailed. Until they");
+          log.dim("  An invitation has been emailed. Until they");
           log.dim(
             "  sign in and accept it they can see nothing; the moment they do, the site is theirs.",
           );

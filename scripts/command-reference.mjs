@@ -89,14 +89,43 @@ export function describeCommand(cmd, parentPath = "") {
   };
 }
 
+export const PUBLISHED_PATH = join(ROOT, "published.json");
+
+/** Dotted-number compare, so 0.1.10 is later than 0.1.8. */
+const cmpVersion = (a, b) => {
+  const [x, y] = [a, b].map((v) => v.split(".").map(Number));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+};
+
+/**
+ * ⛔ The public reference (page, README, KB, llms.txt) lists only what the version on npm
+ * has: a command in source but not yet published would send a customer to a command that
+ * fails. `published.json` names the published version and the release each unpublished
+ * command first ships in; the re-bump car sets `version` to that release and the command
+ * appears in the same change, with no other edit.
+ */
+export function isPublished(name, published) {
+  const since = published.unpublished?.[name];
+  return since === undefined || cmpVersion(since, published.version) <= 0;
+}
+
 /** The whole tree, root first, with the root's own options (`--profile`, `--version`). */
-export function describeProgram(program) {
+export function describeProgram(
+  program,
+  published = JSON.parse(readFileSync(PUBLISHED_PATH, "utf8")),
+) {
   return {
     version: program.version(),
     rootOptions: program.options
       .filter((o) => !o.hidden)
       .map((o) => ({ flags: o.flags, description: o.description || "" })),
-    commands: program.commands.filter((c) => c.name() !== "help").map((c) => describeCommand(c)),
+    commands: program.commands
+      .filter((c) => c.name() !== "help" && isPublished(c.name(), published))
+      .map((c) => describeCommand(c)),
   };
 }
 

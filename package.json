@@ -1,6 +1,6 @@
 {
   "name": "zinnector",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "description": "Zinnector — the Zinn Digital developer CLI. Scaffold a WordPress site, run it locally with no Docker required, pre-flight it against the slot you are about to deploy to, and push. Built on the public Zinn Digital API.",
   "keywords": [
     "wordpress",
@@ -31,7 +31,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=24.18.1"
+    "node": ">=24.22.2"
   },
   "publishConfig": {
     "access": "public"
@@ -44,13 +44,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "commander": "15.0.0",
+    "commander": "15.1.0",
     "picocolors": "1.1.1"
   },
   "devDependencies": {
-    "@types/node": "24.13.3",
+    "@types/node": "24.19.2",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
-    "vitest": "4.1.11"
+    "vitest": "5.1.2"
   }
 }

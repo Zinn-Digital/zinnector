@@ -96,16 +96,6 @@ export interface SitePhpVersion {
   applied?: boolean;
 }
 
-export interface SiteHosting {
-  deploy_target: string;
-  package_type: string;
-  package_type_label?: string;
-  location: string;
-  features: string[];
-  allowances: Record<string, unknown>;
-  ready: boolean;
-}
-
 export interface SiteQuota {
   disk_used_mb: number | null;
   disk_limit_mb: number | null;

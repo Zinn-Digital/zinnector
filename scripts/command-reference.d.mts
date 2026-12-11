@@ -39,7 +39,12 @@ export const KB_PATH: string;
 export const README_START: string;
 export const README_END: string;
 export function describeCommand(cmd: Command, parentPath?: string): ReferenceCommand;
-export function describeProgram(program: Command): Reference;
+export interface PublishedState {
+  version: string;
+  unpublished?: Record<string, string>;
+}
+export function describeProgram(program: Command, published?: PublishedState): Reference;
+export function isPublished(name: string, published: PublishedState): boolean;
 export function flatten(commands: ReferenceCommand[], out?: ReferenceCommand[]): ReferenceCommand[];
 export function withExamples(reference: Reference, examples: Record<string, unknown>): Reference;
 export function cell(s: unknown): string;

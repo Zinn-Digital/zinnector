@@ -2,7 +2,6 @@ import type { ZinnApi } from "../lib/api.js";
 import type { Site } from "../lib/types.js";
 import type {
   SiteDeploy,
-  SiteHosting,
   SitePhpVersion,
   SiteQuota,
   SiteRepo,
@@ -55,9 +54,8 @@ export async function runPreflight(opts: {
   const dir = project?.dir ?? process.cwd();
 
   const spin = spinner("reading the slot");
-  const [php, hosting, quota, deploy, repo, wp] = await Promise.allSettled([
+  const [php, quota, deploy, repo, wp] = await Promise.allSettled([
     api.get<SitePhpVersion>(`/v1/sites/${site.id}/php-version`),
-    api.get<SiteHosting>(`/v1/sites/${site.id}/hosting`),
     api.get<SiteQuota>(`/v1/sites/${site.id}/quota`),
     api.get<SiteDeploy>(`/v1/sites/${site.id}/deploy`),
     api.get<SiteRepo>(`/v1/sites/${site.id}/repo`),
@@ -70,7 +68,6 @@ export async function runPreflight(opts: {
 
   const phpV = ok(php);
   const quotaV = ok(quota);
-  const hostingV = ok(hosting);
   const deployV = ok(deploy);
   const repoV = ok(repo);
   const wpV = ok(wp);
@@ -83,13 +80,13 @@ export async function runPreflight(opts: {
     inodesUsed: quotaV?.inodes_used ?? null,
     inodesLimit: quotaV?.inodes_limit ?? null,
     wordpress: wpV?.installed ? wpV.version || null : null,
-    // ⛔ W43-81: `/hosting` describes a vendor PACKAGE and our own fleet has none, so it is
+    // ⛔ W43-81: the removed `/hosting` endpoint described a vendor PACKAGE and our own fleet has none, so it is
     // unreadable for every fleet site and this was `null` — "could not tell whether the slot has
     // finished provisioning" on a site that had been active for days. The site's own lifecycle
     // status answers the same question for every target.
-    ready: hostingV ? hostingV.ready : readyFromStatus(site.status),
+    ready: readyFromStatus(site.status),
     deployTarget: deployV?.target ?? site.deploy_target ?? null,
-    features: hostingV?.features ?? [],
+    features: [],
     // ⛔ A 404 on /repo means "no repository connected", which is a FACT.
     // A network failure also lands here and means "could not see". They are
     // different answers, and only the first one is safe to report as `false`

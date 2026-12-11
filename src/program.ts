@@ -10,12 +10,14 @@ import { registerLink } from "./commands/link.js";
 import { registerPush } from "./commands/push.js";
 import { registerHosting } from "./commands/hosting.js";
 import { registerDomains } from "./commands/domains.js";
+import { registerEstate } from "./commands/estate.js";
 import { registerBulk } from "./commands/bulk.js";
 import { registerAi } from "./commands/ai.js";
 import { registerShare } from "./commands/share.js";
 import { registerPull } from "./commands/pull.js";
 import { registerSync } from "./commands/sync.js";
 import { registerMcp } from "./commands/mcp.js";
+import { registerApi } from "./commands/api.js";
 
 const BANNER = `
 ${pc.bold("Zinnector")} ${pc.dim("— the Zinn Digital developer CLI")}
@@ -79,9 +81,11 @@ export function buildProgram(): Command {
   // Operating a site.
   registerHosting(program);
   registerDomains(program);
+  registerEstate(program);
   registerBulk(program);
   registerAi(program);
   registerMcp(program);
+  registerApi(program);
 
   return program;
 }

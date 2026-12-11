@@ -213,5 +213,30 @@
     "command": "ZINN_MCP_TOKEN=zmcp_live_… zinnector mcp",
     "note": "started BY an AI client such as Claude Desktop, never by hand — it speaks MCP on stdin and stdout. Proven from Claude Code 2.1.270 against the live server on 2026-09-12",
     "output": "zinnector 0.1.4: MCP bridge to https://api.zinndigital.com/v1/mcp"
+  },
+  "api": {
+    "command": "zinnector api call listSites -q status=active --dry-run",
+    "note": "the exact shape the command prints (the request it would send), from the source; the operation list is generated from the OpenAPI spec",
+    "output": "{\n  \"method\": \"GET\",\n  \"path\": \"/v1/sites\",\n  \"query\": {\n    \"status\": \"active\"\n  }\n}"
+  },
+  "api list": {
+    "command": "zinnector api list dns",
+    "note": "the exact SHAPE the command prints, with example rows; every operation in the OpenAPI spec is listed",
+    "output": "API operations  ·  12\n──────────────────────────\noperation        method  path                                summary\ncreateDnsRecord  POST    /v1/domains/{domainId}/dns/records  Create a DNS record."
+  },
+  "api call": {
+    "command": "zinnector api call createDnsRecord -p domainId=<id> -d @record.json",
+    "note": "the exact SHAPE the command prints: the JSON response of the operation, unchanged",
+    "output": "{\n  \"id\": \"rec_123\",\n  \"type\": \"A\",\n  \"name\": \"www\"\n}"
+  },
+  "sites servers": {
+    "command": "zinnector sites servers",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "\nServers  ·  1\n───────────────\nserver      status  power    plan   zone\nweb-london  active  running  cx22   lon1\n"
+  },
+  "mail boxes": {
+    "command": "zinnector mail boxes example.com",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "\nMailboxes — example.com  ·  1\n─────────────────────────────────\naddress         status  used\nhi@example.com  active  12/5120 MB\n"
   }
 }

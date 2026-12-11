@@ -2,16 +2,20 @@ import type { Command } from "commander";
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
 import { ZinnApi, sleep } from "../lib/api.js";
 import { ZinnectorError, ApiError } from "../lib/errors.js";
 import { dirtyPaths, git, originUrl, parseRemote } from "../lib/git.js";
 import { findProject, writeProject, type LoadedProject, type ProjectFile } from "../lib/project.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
 import {
+  ageHours,
   chooseSeam,
+  newestRestorable,
   pickBackup,
+  restorableNewestFirst,
   planArchive,
   skippedByReason,
   type ArchivePlan,
@@ -26,13 +30,30 @@ import type { Site, SiteRepo, SiteRepoSync, SiteWordPress } from "../lib/types.j
  * `zinnector pull` / `zinnector clone` — a hosted site's FILES, on your machine, for local dev.
  *
  * ⛔ **What this is not, said before the recipe rather than after it.** It is not a copy of
- * the site. The database is not pulled (the local playground has its own), media that has
- * been offloaded to object storage is not in any archive, `wp-config.php` is left behind on
- * purpose because it holds the LIVE database credentials, and WordPress core is supplied by
- * the runtime at the version the slot runs. What comes down is `wp-content` — the themes,
- * plugins, mu-plugins, languages and (by default) uploads that are actually yours to work
- * on — into the same `wp-content`-shaped project `zinnector new` creates, so `zinnector dev`
- * serves it in the next breath. Every run prints the same list, with counts.
+ * the site. Media that has been offloaded to object storage is not in any archive,
+ * `wp-config.php` is left behind on purpose because it holds the LIVE database credentials,
+ * and WordPress core is supplied by the runtime at the version the slot runs. What comes
+ * down is `wp-content` — the themes, plugins, mu-plugins, languages and (by default)
+ * uploads that are actually yours to work on — into the same `wp-content`-shaped project
+ * `zinnector new` creates, so `zinnector dev` serves it in the next breath. Every run prints
+ * the same list, with counts.
+ *
+ * ⭐ **And the database, since W43-95 — owner ruling, 2026-09-15.** A FLEET archive is
+ * `dump.sql` beside `www/` — `own_worker.backup` writes exactly those two members, and on
+ * 2026-09-15 all 507 backup rows on production carried an unrecorded `archive_layout`,
+ * i.e. every archive this estate holds is that shape. (An external-channel archive is a
+ * document root in place and may carry no dump at all, which is why `findDatabaseDump`
+ * returns `null` rather than assuming.) This command
+ * used to list it under "left behind" and delete it with the rest of the temporary files. A
+ * developer who had been handed one site could therefore pull the theme they were hired to
+ * change and had nothing to look at it against. `pull` now writes the dump to
+ * `database.sql` in the project root and `zinnector dev` imports it, so the second command
+ * a developer types gives them the real site. `--no-database` opts out.
+ *
+ * ⚠️ **A site's database holds its visitors' personal data.** The consent for that is the
+ * owner's and is taken where it belongs — on the screen where they share the site, which
+ * names it — and every archive carrying a database is recorded in the owner's audit log at
+ * the moment its download credential is minted, whatever the client then does with it.
  *
  * ⛔ **Never overwrites either side silently.** On the git seam a held sync stops here with
  * both commits named; a dirty working copy is refused rather than merged over. On the
@@ -49,6 +70,7 @@ interface PullOptions {
   maxAge: string;
   full?: boolean;
   uploads: boolean;
+  database: boolean;
   liveConfig?: boolean;
   clean?: boolean;
   dryRun?: boolean;
@@ -73,6 +95,7 @@ export function registerPull(program: Command): void {
     .option("--max-age <hours>", "accept the latest backup if it is younger than this", "24")
     .option("--full", "the whole document root, WordPress core included (default: wp-content only)")
     .option("--no-uploads", "leave wp-content/uploads (media) behind")
+    .option("--no-database", "leave the site's database behind — take the files only")
     .option("--live-config", "also write wp-config.php — it holds the LIVE database credentials")
     .option("--clean", "empty wp-content before extracting, so deletions on the site are mirrored")
     .option("--dry-run", "say what would happen and stop")
@@ -86,10 +109,14 @@ export function registerPull(program: Command): void {
 
 ${pc.bold("What comes down, and what does not")}
   ✔ wp-content — themes, plugins, mu-plugins, languages, uploads
-  ✖ the database            ${pc.dim("the local playground has its own")}
+  ✔ the database            ${pc.dim("as database.sql; zinnector dev imports it. --no-database to skip")}
   ✖ offloaded media         ${pc.dim("objects in storage are not in any archive")}
   ✖ wp-config.php           ${pc.dim("live credentials; --live-config if you really need it")}
   ✖ WordPress core          ${pc.dim("the runtime supplies the slot's version; --full to take it")}
+
+${pc.bold("The database is real data")}  It is the live site's, so it holds whatever your
+visitors gave it — comments, orders, accounts. It is written to ${pc.cyan("database.sql")} and
+git-ignored, never committed. The site's owner sees every export in their audit log.
 
 ${pc.bold("How")}  When the site syncs to its own repository and this is a clone of it, the platform
 commits the live files there and this fast-forwards — exact and incremental. Otherwise the
@@ -114,6 +141,7 @@ latest backup is downloaded and wp-content is taken out of it.
     .option("--fresh", "take a new backup rather than using the latest one")
     .option("--full", "the whole document root, WordPress core included")
     .option("--no-uploads", "leave wp-content/uploads (media) behind")
+    .option("--no-database", "leave the site's database behind — take the files only")
     .option("--live-config", "also write wp-config.php — it holds the LIVE database credentials")
     .option("--yes", "do not ask")
     .addHelpText(
@@ -209,6 +237,7 @@ Works for a site an owner shared with you: sign in with ${pc.cyan("zinnector log
           maxAge: "24",
           full: opts.full,
           uploads: opts.uploads,
+          database: opts.database,
           liveConfig: opts.liveConfig,
           yes: true,
         });
@@ -469,58 +498,129 @@ async function pullViaBackup(
     );
     log.dim("  --fresh takes a new one; --max-age changes how old is acceptable");
   } else {
-    if (!state.on_demand_backups) {
+    // ⛔⛔ **The older archive is the FALLBACK, not a dead end** (W43-95, measured on
+    // production as the person this feature is for). This branch used to insist on taking a
+    // fresh backup, and the `editor` role — the one the sharing screen tells an owner to give
+    // a developer — holds `hosting.backup.export` and NOT `hosting.backup.manage`. A site
+    // with five restorable backups, the newest 36.1 hours old against a 24-hour default,
+    // therefore answered *"your account is not allowed to do that … ask the site's owner"*
+    // and stopped. The archive the developer wanted was right there.
+    //
+    // ⭐ So: always find the newest restorable one first, and treat "take a fresh one" as an
+    // improvement on it rather than a precondition. Every path below still says HOW OLD the
+    // copy is — an unstated age is how somebody edits yesterday's theme believing it is
+    // today's.
+    const fallback = newestRestorable(state.backups);
+    const canTakeOne = state.on_demand_backups && !opts.fresh ? true : state.on_demand_backups;
+
+    if (!canTakeOne && !fallback) {
       throw new ZinnectorError({
-        message: "no recent backup, and this plan cannot take one on demand",
+        message: "this site has no restorable backup, and this plan cannot take one on demand",
         detail:
-          "The newest restorable backup is older than the --max-age window (or there is none). Raise --max-age to use it, or ask the site's owner about on-demand backups.",
-        remedy: `zinnector pull ${site.id} --max-age 168`,
+          "Nothing has been backed up successfully yet, so there is no archive to pull from. Connect a repository and turn on two-way sync, or ask the site's owner about on-demand backups.",
+        remedy: `zinnector sync on ${site.id}`,
       });
     }
-    if (opts.dryRun) {
-      log.step("would take a fresh backup, download it, and extract wp-content");
-      return;
+
+    if (canTakeOne) {
+      if (opts.dryRun) {
+        log.step(
+          `would take a fresh backup, download it, and extract wp-content${opts.database ? " and the database" : ""}`,
+        );
+        return;
+      }
+      if (!opts.yes && isInteractive()) {
+        const remaining = state.on_demand_remaining;
+        const go = await confirm(
+          `take a fresh backup now?${remaining !== undefined ? pc.dim(` (${remaining} on-demand backups left this period)`) : ""}`,
+        );
+        if (!go && !fallback)
+          throw new ZinnectorError({
+            message: "no backup taken",
+            remedy: `zinnector pull ${site.id} --max-age 168`,
+          });
+        if (!go) chosen = useOlder(fallback!, "you declined a fresh backup");
+      }
+      if (!chosen) chosen = await takeOrFallBack(api, site, fallback, opts);
+    } else {
+      // The plan itself has no on-demand allowance, but an archive exists.
+      chosen = useOlder(fallback!, "this plan cannot take a backup on demand");
     }
-    if (!opts.yes && isInteractive()) {
-      const remaining = state.on_demand_remaining;
-      const go = await confirm(
-        `take a fresh backup now?${remaining !== undefined ? pc.dim(` (${remaining} on-demand backups left this period)`) : ""}`,
-      );
-      if (!go)
-        throw new ZinnectorError({
-          message: "no backup taken",
-          remedy: `zinnector pull ${site.id} --max-age 168`,
-        });
-    }
-    chosen = await takeAndWait(api, site);
   }
 
-  // The download URL is a bearer credential for the archive: never logged, never kept.
-  const grant = await api.post<{ url: string; expires_at: string; size_bytes: number }>(
-    `/v1/sites/${site.id}/backups/${chosen.id}/download`,
-    {},
-  );
   const cache = join(dir, CACHE_DIR, "pull");
   mkdirSync(cache, { recursive: true });
-  const archive = join(cache, `${chosen.id}.tar.gz`);
-  if (opts.dryRun) {
-    log.step(`would download ${human(grant.size_bytes)} and extract wp-content into ${dir}`);
-    return;
-  }
-  await download(grant.url, archive, grant.size_bytes);
 
-  // Plan from the archive's own listing; the layout is read, never assumed.
-  const entries = await tarList(archive);
-  const plan = planArchive(entries, {
-    full: Boolean(opts.full),
-    uploads: opts.uploads,
-    liveConfig: Boolean(opts.liveConfig),
-  });
+  // ⛔⛔ **An archive the platform calls RESTORABLE can still hold no document root, and
+  // walking past it is the difference between a working pull and a dead end.** Measured on
+  // production 2026-09-15: the newest restorable backup of a real shared site was 18 KB and
+  // listed ONE entry — `dump.sql`, no `www/` at all — the empty-backup defect W43-54 found on
+  // the fleet driver (`--ignore-failed-read` plus a `www` SYMLINK makes `tar` exit 0 over a
+  // missing docroot). The driver refuses to produce one now, so no NEW backup can look like
+  // this; the rows already in the table still do, and they are still flagged restorable.
+  //
+  // ⭐ So the candidate is a LIST, tried newest-first, and the reason for each skip is
+  // printed. Bounded at three, because an unbounded walk over a site with a hundred broken
+  // archives is a download loop nobody asked for — and because if three in a row hold no
+  // files, the honest answer is that this site's backups are broken, not that the fourth
+  // might work.
+  //
+  // ⛔ It is cheap for exactly the reason it is needed: an archive with no document root is
+  // tiny by definition. The 18 KB one above cost 18 KB to rule out.
+  // ⛔ `chosen` is non-null here by every path above: each branch either picked a row or
+  // threw. The local binding says so once rather than asserting it at four use sites.
+  const first = chosen;
+  const candidates = [
+    first,
+    ...restorableNewestFirst(state.backups).filter((row) => row.id !== first.id),
+  ].slice(0, 3);
+  let archive = "";
+  let plan: ArchivePlan | null = null;
+  const rejected: string[] = [];
+
+  for (const [index, candidate] of candidates.entries()) {
+    // The download URL is a bearer credential for the archive: never logged, never kept.
+    const grant = await downloadGrant(api, site.id, candidate.id);
+    if (opts.dryRun) {
+      log.step(
+        `would download ${human(grant.size_bytes)} and extract wp-content${opts.database ? " and the database" : ""} into ${dir}`,
+      );
+      return;
+    }
+    const path = join(cache, `${candidate.id}.tar.gz`);
+    await download(grant.url, path, grant.size_bytes);
+    const entries = await tarList(path);
+    const attempt = planArchive(entries, {
+      full: Boolean(opts.full),
+      uploads: opts.uploads,
+      database: opts.database,
+      liveConfig: Boolean(opts.liveConfig),
+    });
+    if (attempt) {
+      archive = path;
+      plan = attempt;
+      chosen = candidate;
+      if (index > 0) {
+        log.ok(`using the backup taken ${humanAge(ageHours(candidate))} ago instead`);
+      }
+      break;
+    }
+    rejected.push(
+      `${String(candidate.finished_at).replace("T", " ").slice(0, 16)} (${human(candidate.size_bytes)}, ${entries.length} entr${entries.length === 1 ? "y" : "ies"}, no document root)`,
+    );
+    if (index < candidates.length - 1) {
+      log.warn(`that archive holds no wp-content tree — trying the one before it`);
+    }
+  }
+
   if (!plan) {
     throw new ZinnectorError({
-      message: "the archive holds no wp-content tree",
-      detail: `${entries.length} entries were listed and none is under a wp-content/ directory, so this does not look like a WordPress site's files.`,
-      remedy: `tar -tzf ${archive} | head`,
+      message: `none of this site's ${candidates.length} newest backups holds a wp-content tree`,
+      detail:
+        "Each was downloaded and listed, and none has a document root in it — so they are archives of a site's database with none of its files. That is a fault in the backups themselves, not in this command.\n\n" +
+        rejected.map((row) => `  • ${row}`).join("\n") +
+        "\n\nAsk the site's owner to take a fresh backup and check it, or pull through the site's repository instead.",
+      remedy: `zinnector sync on ${site.id} && zinnector pull ${site.id} --via git`,
     });
   }
 
@@ -552,10 +652,65 @@ async function pullViaBackup(
   spin.succeed(
     `extracted ${plan.take.length} files into ${pc.bold(join(dir, plan.docroot ? "" : ""))}`,
   );
+  const database = await extractDatabase(archive, dir, plan, chosen);
   ensureGitignore(dir);
-  report(plan);
-  notSynced({ seam: "backup", subdir: "", plan, wordpress: true });
+  report(plan, database);
+  notSynced({ seam: "backup", subdir: "", plan, database, wordpress: true });
   log.dim(`  the archive is cached at ${archive}; delete .zinnector/ whenever you like`);
+}
+
+/**
+ * Use an archive that is older than `--max-age`, and SAY SO.
+ *
+ * ⛔ The reason is printed rather than implied. "Using the backup taken 2 days ago" with no
+ * explanation reads as a bug; "this plan cannot take a backup on demand, so using the one
+ * from 2 days ago" is a fact the developer can act on — by asking the owner, or by not
+ * caring, which is usually the right answer.
+ */
+function useOlder(row: BackupRow, why: string): BackupRow {
+  const hours = ageHours(row);
+  log.warn(`${why} — using the newest one instead, taken ${humanAge(hours)} ago`);
+  log.dim("  --max-age changes the window; --fresh takes a new one if your role may.");
+  return row;
+}
+
+/**
+ * Take a fresh backup — and fall back to an existing one if the platform refuses.
+ *
+ * ⛔⛔ **A 403 here is not the developer's problem to solve and must not end the command.**
+ * `hosting.backup.manage` is what taking a backup needs, and a per-site EDITOR deliberately
+ * does not hold it (W40-DEVTOOL: they may read a site out, never overwrite it). Before
+ * W43-95 that refusal propagated, and a developer who had been given a site correctly, by an
+ * owner who had done everything right, was told *"your account is not allowed to do that"*
+ * about a site they had every right to pull.
+ *
+ * ⛔ **Only a PERMISSION refusal falls back.** A 409 (one already running), a 422 (the plan's
+ * allowance is spent) or a 5xx are different conditions with different remedies, and
+ * swallowing them into "use an old one" would hide a backup system that is failing. The
+ * status is read, not the message.
+ */
+async function takeOrFallBack(
+  api: ZinnApi,
+  site: Site,
+  fallback: BackupRow | null,
+  opts: PullOptions,
+): Promise<BackupRow> {
+  try {
+    return await takeAndWait(api, site);
+  } catch (err) {
+    const refused = err instanceof ApiError && (err.status === 403 || err.status === 401);
+    if (!refused || !fallback) throw err;
+    log.warn("your role may read this site out, but not take a new backup of it");
+    return useOlder(fallback, `a fresh backup was refused${opts.fresh ? " (--fresh)" : ""}`);
+  }
+}
+
+/** "3 hours" / "2 days" — the age, in the unit a person would use. */
+function humanAge(hours: number): string {
+  if (hours < 1) return "less than an hour";
+  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  const days = Math.round(hours / 24);
+  return `${days} days`;
 }
 
 async function takeAndWait(api: ZinnApi, site: Site): Promise<BackupRow> {
@@ -599,6 +754,44 @@ async function takeAndWait(api: ZinnApi, site: Site): Promise<BackupRow> {
       "It is still running on the platform. Re-run pull later and it will be used as the latest backup.",
     remedy: `zinnector backup list ${site.id}`,
   });
+}
+
+interface DownloadGrant {
+  url: string;
+  expires_at: string;
+  size_bytes: number;
+}
+
+/**
+ * Ask for a backup's download grant, waiting while an INCREMENTAL's complete archive is
+ * assembled (`202 {status: "preparing"}`, docs/349 §8). ⛔ An incremental's own object is one
+ * night's delta; the engine never hands it out, and this never settles for less than a grant.
+ */
+async function downloadGrant(
+  api: ZinnApi,
+  siteId: string,
+  backupId: string,
+): Promise<DownloadGrant> {
+  const deadline = Date.now() + 20 * 60 * 1000;
+  let spin: ReturnType<typeof spinner> | null = null;
+  for (;;) {
+    const answer = await api.post<DownloadGrant | { status: string; retry_after_seconds: number }>(
+      `/v1/sites/${siteId}/backups/${backupId}/download`,
+      {},
+    );
+    if (!("status" in answer) || answer.status !== "preparing") {
+      spin?.succeed("archive assembled");
+      return answer as DownloadGrant;
+    }
+    spin ??= spinner("assembling the complete archive from the backup chain");
+    if (Date.now() > deadline) {
+      spin.fail("still assembling");
+      throw new Error("the backup archive is still being assembled; run the command again shortly");
+    }
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.max(1, answer.retry_after_seconds) * 1000),
+    );
+  }
 }
 
 async function download(url: string, to: string, size: number): Promise<void> {
@@ -682,18 +875,149 @@ function tarExtract(
   });
 }
 
+/* ── the database ─────────────────────────────────────────────────────────── */
+
+/** Where the dump lands. Deliberately the project root, and deliberately git-ignored. */
+export const DATABASE_FILE = "database.sql";
+
+/**
+ * Take the site's database out of the archive we have already downloaded.
+ *
+ * ⛔⛔ **Its own `tar` call, not an entry in the take list**, because the take list is
+ * extracted with `--strip-components` relative to the document root and the dump lives
+ * outside it. `-O` streams the member to stdout so the file lands under the name this CLI
+ * chose rather than whatever the archive writer happened to call it — a developer who has
+ * to guess between `dump.sql`, `backup.sql` and `sitename-2026-09-15.sql` does not have a
+ * workflow, and `zinnector dev` would have nothing fixed to look for.
+ *
+ * ⛔ **Returns a reason, never silence.** Four different things can leave a project with no
+ * `database.sql` — the customer passed `--no-database`, the archive has no dump, the backup
+ * row says it carries none, or `tar` failed — and a developer staring at an empty WordPress
+ * needs to know which. §2.44: the absence must not be the reassuring value.
+ *
+ * ⛔ **Failure here is reported and is NOT fatal.** The files really did extract; throwing
+ * now would leave a project that is half-populated and a command that reported an error, so
+ * the developer would re-run it and pay for the download again to fix the smaller half.
+ */
+export interface DatabaseOutcome {
+  /** The file written, relative to the project. `null` when nothing was written. */
+  file: string | null;
+  /** Machine reason, for the report. */
+  reason: "written" | "opted-out" | "not-in-archive" | "backup-has-none" | "failed";
+  bytes?: number;
+  detail?: string;
+}
+
+export async function extractDatabase(
+  archive: string,
+  dir: string,
+  plan: ArchivePlan,
+  backup: Pick<BackupRow, "has_database">,
+): Promise<DatabaseOutcome> {
+  if (plan.database === null) {
+    // ⛔ Three distinct causes, told apart rather than collapsed. `has_database === false`
+    // is the platform stating the archive carries none; `null` is *not recorded*, which is
+    // never reported as "none" (the tri-state the engine keeps for exactly this reason).
+    const optedOut = plan.skipped.some((entry) => entry.reason === "database");
+    if (optedOut) return { file: null, reason: "opted-out" };
+    if (backup.has_database === false) return { file: null, reason: "backup-has-none" };
+    return { file: null, reason: "not-in-archive" };
+  }
+
+  const target = join(dir, DATABASE_FILE);
+  const gzipped = plan.database.endsWith(".gz");
+  const spin = spinner("extracting the database");
+  try {
+    const bytes = await tarMemberToFile(archive, plan.database, target, gzipped);
+    // ⛔ A dump that exists and is EMPTY is the dangerous state, not a harmless one: it
+    // imports successfully over a working database and leaves a site with no content and a
+    // command that reported success. The engine's own `has_database` is documented as
+    // "present AND non-empty" for this reason; the client checks it too rather than
+    // trusting a field it did not compute.
+    if (bytes === 0) {
+      spin.fail("the database dump in the archive is empty");
+      const { rmSync } = await import("node:fs");
+      rmSync(target, { force: true });
+      return {
+        file: null,
+        reason: "failed",
+        detail:
+          "The archive's dump is zero bytes. Importing it would succeed and leave you an empty site, so it was not written. Take a fresh backup (--fresh) and pull again.",
+      };
+    }
+    spin.succeed(`database written to ${pc.bold(DATABASE_FILE)} ${pc.dim(`(${human(bytes)})`)}`);
+    return { file: DATABASE_FILE, reason: "written", bytes };
+  } catch (err) {
+    spin.fail("the database could not be extracted");
+    return {
+      file: null,
+      reason: "failed",
+      detail: err instanceof Error ? err.message.slice(0, 400) : String(err).slice(0, 400),
+    };
+  }
+}
+
+/** Stream one member of a tarball to a file, gunzipping it if it is itself gzipped. */
+function tarMemberToFile(
+  archive: string,
+  member: string,
+  to: string,
+  gzipped: boolean,
+): Promise<number> {
+  return new Promise((resolveBytes, reject) => {
+    const child = spawn("tar", ["-xzOf", archive, member], {
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: false,
+    });
+    let err = "";
+    child.stderr.on("data", (d) => (err += String(d)));
+    child.once("error", () => reject(new Error("tar is not installed, or not on your PATH")));
+
+    let bytes = 0;
+    const out = createWriteStream(to);
+    const counted = new Transform({
+      transform(chunk, _enc, done) {
+        bytes += chunk.length;
+        done(null, chunk);
+      },
+    });
+    // ⛔ The `.sql.gz` case is a member that is gzipped INSIDE a gzipped archive, so `-z`
+    // has already undone the outer layer and exactly one gunzip remains. Two would fail
+    // with a confusing "not in gzip format"; none would write a binary file called
+    // `database.sql` that every importer refuses.
+    const stages = gzipped
+      ? [child.stdout, createGunzip(), counted, out]
+      : [child.stdout, counted, out];
+    pipeline(stages as never)
+      .then(() => {
+        if (err.trim()) log.dim(`  ${err.trim().slice(0, 300)}`);
+        resolveBytes(bytes);
+      })
+      .catch((cause: unknown) =>
+        reject(new Error(err.trim() || (cause instanceof Error ? cause.message : String(cause)))),
+      );
+  });
+}
+
 /* ── the honest report ────────────────────────────────────────────────────── */
 
-function report(plan: ArchivePlan): void {
+function report(plan: ArchivePlan, database: DatabaseOutcome): void {
   const counts = skippedByReason(plan);
   log.plain("");
   table([
     ["pulled", `${plan.take.length} files under wp-content`],
+    ...(database.file
+      ? ([["pulled", `the database → ${database.file} (${human(database.bytes ?? 0)})`]] as [
+          string,
+          string,
+        ][])
+      : []),
     ...(counts.uploads ? [["left behind", `${counts.uploads} media files (--no-uploads)`]] : []),
     ...(counts.core
       ? [["left behind", `${counts.core} WordPress core files (--full to take them)`]]
       : []),
   ]);
+  if (database.detail) log.warn(database.detail);
 }
 
 /**
@@ -703,13 +1027,23 @@ function notSynced(info: {
   seam: Seam;
   subdir: string;
   plan?: ArchivePlan;
+  database?: DatabaseOutcome;
   wordpress: boolean;
 }): void {
   log.plain("");
   log.info(pc.bold("not synced, and why"));
+  // ⛔⛔ This list said "database — the site's is not copied" on EVERY run, and once the
+  // dump started coming down that sentence became the most misleading line the command
+  // prints: a developer who had just been handed `database.sql` would be told, underneath
+  // it, that they had not been. A fixed honesty list stops being honest the moment the
+  // behaviour it describes becomes conditional — so the row is now computed from what this
+  // run actually did, and the git seam (which really cannot carry a database) keeps saying
+  // so.
   const rows: [string, string][] = info.wordpress
     ? [
-        ["database", "the local playground has its own; the site's is not copied"],
+        ...(info.database?.file
+          ? []
+          : ([["database", databaseWhyNot(info.seam, info.database)]] as [string, string][])),
         ["offloaded media", "objects in storage are not in the site's files"],
       ]
     : [["databases", "a site's database is never copied into its repository"]];
@@ -736,6 +1070,24 @@ function notSynced(info: {
   log.step(
     `next: ${pc.cyan(info.wordpress ? "zinnector dev" : "edit, commit, then zinnector push")}`,
   );
+  if (info.database?.file) {
+    log.dim(`  ${pc.cyan("zinnector dev")} imports ${info.database.file} on first start`);
+  }
+}
+
+/** Why this run has no `database.sql` — one sentence per distinguishable cause (§2.44). */
+function databaseWhyNot(seam: Seam, outcome: DatabaseOutcome | undefined): string {
+  if (seam === "git") return "a repository holds files; the database comes down with --via backup";
+  switch (outcome?.reason) {
+    case "opted-out":
+      return "left behind by --no-database";
+    case "backup-has-none":
+      return "the platform reports this backup carries no database";
+    case "failed":
+      return "it could not be extracted from the archive — see above";
+    default:
+      return "this archive holds no database dump";
+  }
 }
 
 /* ── small helpers ────────────────────────────────────────────────────────── */
@@ -762,7 +1114,13 @@ export function safeDirName(name: string): string {
 
 function ensureGitignore(dir: string): void {
   const path = join(dir, ".gitignore");
-  const wanted = [`${CACHE_DIR}/`, "wp-config.php"];
+  // ⛔⛔ `database.sql` is git-ignored in the same breath as it is written, never as a
+  // follow-up. It is a live site's database: real people's names, addresses and orders. A
+  // developer who runs `git add -A` before anyone remembers to ignore it has published a
+  // customer's personal data to a repository, and the remedy for that is not a later commit
+  // — the objects are already in the history and, if it was pushed, on somebody else's
+  // servers. `wp-config.php` is ignored here for the smaller version of the same reason.
+  const wanted = [`${CACHE_DIR}/`, "wp-config.php", "database.sql", "database.sql.gz"];
   let current = "";
   try {
     current = readFileSync(path, "utf8");

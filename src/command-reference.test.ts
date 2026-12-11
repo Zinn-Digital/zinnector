@@ -6,6 +6,7 @@ import { buildProgram } from "./program.js";
 import {
   cell,
   describeProgram,
+  isPublished,
   flatten,
   renderAll,
   README_END,
@@ -62,6 +63,29 @@ describe("cell — a markdown table cell cannot be broken by its own content", (
   });
 });
 
+describe("the public reference lists only what the published version has", () => {
+  const published = JSON.parse(read(join(CLI, "published.json")));
+  const names = (r: { commands: { name: string }[] }) => r.commands.map((c) => c.name);
+
+  it("a command not yet published is absent, and appears the moment the version reaches it", () => {
+    // The real manifest may name nothing unpublished (right after a release), so the rule is
+    // proven on a synthetic one: `api` held back until a release the registry lacks.
+    const held = { ...published, unpublished: { ...published.unpublished, api: "99.0.0" } };
+    for (const [name, since] of Object.entries(held.unpublished) as [string, string][]) {
+      expect(program.commands.map((c) => c.name())).toContain(name); // it is in the source
+      expect(isPublished(name, held)).toBe(false);
+      expect(names(describeProgram(program, held))).not.toContain(name);
+      expect(isPublished(name, { ...held, version: since })).toBe(true);
+      expect(names(describeProgram(program, { ...held, version: since }))).toContain(name);
+    }
+  });
+
+  it("the published version is the package version", () => {
+    const pkg = JSON.parse(read(join(CLI, "package.json")));
+    expect(published.version).toBe(pkg.version);
+  });
+});
+
 describe("the command reference is generated from the CLI itself", () => {
   it("walks a real population of commands (§2.44 — an empty walk passes everything)", () => {
     expect(every.length).toBeGreaterThanOrEqual(28);
@@ -105,7 +129,9 @@ describe("the command reference is generated from the CLI itself", () => {
   });
 
   it("no example names a command that no longer exists", () => {
-    const names = new Set(every.map((c) => c.name));
+    // an unpublished command keeps its example in the file, ready for the re-bump
+    const all = flatten(describeProgram(program, { version: "999.0.0" }).commands);
+    const names = new Set(all.map((c) => c.name));
     const stale = Object.keys(examples).filter((k) => !k.startsWith("$") && !names.has(k));
     expect(stale).toEqual([]);
   });
@@ -155,5 +181,8 @@ describe("the command reference is generated from the CLI itself", () => {
     }
     const missing = live.commands.map((c) => `zinnector ${c.name}`).filter((n) => !names.has(n));
     expect(missing).toEqual([]);
+    // …and it names nothing the published CLI lacks (published.json): the reverse direction.
+    const listed = new Set(live.commands.map((c) => `zinnector ${c.name}`));
+    expect([...names].filter((n) => n.startsWith("zinnector ") && !listed.has(n))).toEqual([]);
   });
 });
