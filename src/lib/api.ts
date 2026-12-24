@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { ApiError, ZinnectorError } from "./errors.js";
-import { resolveCredentials, updateProfileTokens, type Credentials } from "./config.js";
+import {
+  DEFAULT_API,
+  resolveCredentials,
+  updateProfileTokens,
+  type Credentials,
+} from "./config.js";
 import { discover, refreshTokens, tokenExpiryMs } from "./oidc.js";
 import { log, pc } from "./ui.js";
 import { VERSION } from "../version.js";
@@ -106,6 +111,20 @@ export class ZinnApi {
     return new ZinnApi(resolveCredentials(profile));
   }
 
+  /**
+   * A client with NO credential, for the public endpoints (`security: []` in the spec), such as
+   * `startDeployTrial`, which `zinn deploy` calls when nobody is signed in. It sends no
+   * Authorization header at all.
+   */
+  static anonymous(): ZinnApi {
+    return new ZinnApi({
+      token: "",
+      api: process.env["ZINNECTOR_API"] ?? DEFAULT_API,
+      source: "env",
+      profile: undefined,
+    });
+  }
+
   /** True for a sandbox (test-mode) key. Rendered so nobody deploys to the wrong world. */
   get isSandbox(): boolean {
     return this.token.startsWith("zdk_test_") || this.token.startsWith("zmcp_test_");
@@ -120,7 +139,6 @@ export class ZinnApi {
 
     await this.refreshIfNeeded();
     const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.token}`,
       Accept: "application/json",
       "User-Agent": `zinnector/${VERSION} (+https://zinndigital.com/zinnector)`,
     };
@@ -133,7 +151,7 @@ export class ZinnApi {
     let refreshedAfter401 = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      headers["Authorization"] = `Bearer ${this.token}`;
+      if (this.token) headers["Authorization"] = `Bearer ${this.token}`;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
       let res: Response;

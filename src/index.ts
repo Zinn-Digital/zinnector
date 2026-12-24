@@ -1,4 +1,4 @@
-import { buildProgram } from "./program.js";
+import { buildProgram, isBareInvocation } from "./program.js";
 import { renderError, log, pc } from "./lib/ui.js";
 
 /**
@@ -28,6 +28,12 @@ function checkNode(): void {
 async function main(): Promise<void> {
   checkNode();
   const program = buildProgram();
+  // Bare `zinnector` prints the help on stdout and exits 0. Commander's default is help on
+  // stderr + exit 1, which failed the winget validation run (it launches the bare command).
+  if (isBareInvocation(process.argv)) {
+    program.outputHelp();
+    return;
+  }
   await program.parseAsync(process.argv);
 }
 

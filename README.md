@@ -7,6 +7,15 @@ installed but Node, check it against the hosting slot you are about to deploy to
 npm install -g zinnector
 ```
 
+Or with a package manager (both install the same npm release and follow every new one):
+
+```bash
+brew install zinn-digital/tap/zinnector        # Homebrew, macOS and Linux
+
+scoop bucket add zinn https://github.com/Zinn-Digital/scoop-bucket
+scoop install zinn/zinnector                   # Scoop, Windows
+```
+
 Free and MIT-licensed. `zinnector new` and `zinnector dev` need no account at all.
 
 - **Docs on the web:** [zinndigital.com/zinnector](https://zinndigital.com/zinnector) ·
@@ -1297,6 +1306,772 @@ live    —       —       manual   2026-09-14T01:29:20.196957Z  —
 ```
 
 
+### `zinnector apps`
+
+Zinn® Deploy container apps: create, deploy from git or an image, logs, env, domains, rollback.
+
+```text
+zinnector apps [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector apps
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+
+Apps  ·  2
+───────────
+app                     status    plan       release   address
+my-app                  running   ctr_free   r3        https://my-app-2c1edd.zinndeploy.app
+shop-api                running   ctr_512m   r4        https://shop-api-936e52.zinndeploy.app
+```
+
+#### `zinnector apps list`
+
+List the organisation's apps, their status and live address.
+
+```text
+zinnector apps list [options]
+```
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps list --org 01a214ed-58e4-7463-9f62-d8fe307aa9ed
+```
+
+**What you see** — --org names a client sub-account when the key reaches several
+
+```text
+
+Apps  ·  2
+───────────
+app                     status    plan       release   address
+my-app                  running   ctr_free   r3        https://my-app-2c1edd.zinndeploy.app
+shop-api                running   ctr_512m   r4        https://shop-api-936e52.zinndeploy.app
+```
+
+#### `zinnector apps create`
+
+Create an app (nothing runs until its first deploy).
+
+```text
+zinnector apps create [options] <name>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `name` | yes | the app's name |
+
+| option | what it does | default |
+|---|---|---|
+| `--plan <code>` | ctr_free, ctr_512m, ctr_1g, ctr_2g, ctr_4g or ctr_8g | `"ctr_free"` |
+| `--port <n>` | the port the app listens on |  |
+| `--health <path>` | health-check path, e.g. /healthz |  |
+| `--env <KEY=value...>` | plain environment variables |  |
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps create my-app --port 8080
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+✔ created my-app (ctr_free) · 01a2a477-bed3-76c7-954a-a7e10495d583
+→ next: zinnector apps deploy my-app --git https://github.com/you/repo
+```
+
+#### `zinnector apps status`
+
+One app: status, release, address, plan, env names.
+
+```text
+zinnector apps status [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps status my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+
+my-app  ·  01a2a477-bed3-76c7-954a-a7e10495d583
+───────────────────────────────────────────────
+status        running
+address       https://my-app-2c1edd.zinndeploy.app
+plan          ctr_free
+release       r3
+port          8080
+health path   —
+auto deploy   on
+domains       —
+env           NODE_ENV
+secrets       DATABASE_URL
+```
+
+#### `zinnector apps deploy`
+
+Deploy a local folder (no git needed), build a public git repository, or deploy an image.
+
+```text
+zinnector apps deploy [options] [target]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `target` | no | a local folder to deploy (e.g. .), or the app with --git / --image |
+
+| option | what it does | default |
+|---|---|---|
+| `--app <app>` | the app to deploy a folder to (default: .zinn/app.json, else the folder's name) |  |
+| `--git <url>` | a public git repository to build |  |
+| `--ref <ref>` | branch, tag or commit to build |  |
+| `--dockerfile <path>` | Dockerfile path, or zinn:auto to detect the stack | `"zinn:auto"` |
+| `--image <ref>` | deploy this image instead of building |  |
+| `--no-wait` | return once the build is queued |  |
+| `--timeout <minutes>` | how long to wait | `"20"` |
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps deploy my-app --git https://github.com/you/repo
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); zero-config (zinn:auto) unless --dockerfile names one; --image deploys a ready image instead
+
+```text
+→ build #1 queued
+→ build #1 building
+✔ build #1 succeeded
+✔ running · https://my-app-2c1edd.zinndeploy.app
+```
+
+#### `zinnector apps builds`
+
+An app's builds, newest first.
+
+```text
+zinnector apps builds [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps builds my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+
+Builds — my-app  ·  1
+─────────────────────
+build   status      source                         release   started
+#1      succeeded   github.com/you/repo.git@main   r1        2026-12-23 19:45
+```
+
+#### `zinnector apps releases`
+
+Every release of an app, newest first.
+
+```text
+zinnector apps releases [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps releases my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+
+Releases — my-app  ·  2
+───────────────────────
+release   status       image                                          created
+r2        live         cr.zinndigital.com/c/…/my-app-2c1edd@9c55fcc666bc     2026-12-23 19:50
+r1        superseded   cr.zinndigital.com/c/…/my-app-2c1edd@2e591e0c116b     2026-12-22 12:45
+```
+
+#### `zinnector apps rollback`
+
+Go back to an earlier release (runs as a new release).
+
+```text
+zinnector apps rollback [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--to <release>` | the release number (default: the one before the live one) |  |
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `-y, --yes` | do not ask |  |
+
+**Example**
+
+```bash
+zinnector apps rollback my-app --to 1 --yes
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); without --to it goes back to the release before the live one
+
+```text
+→ rolling out
+✔ running · https://my-app-2c1edd.zinndeploy.app
+```
+
+#### `zinnector apps restart`
+
+Restart the running release.
+
+```text
+zinnector apps restart [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps restart my-app
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ restarting my-app
+```
+
+#### `zinnector apps logs`
+
+The tail of an app's live output, per pod.
+
+```text
+zinnector apps logs [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `-n, --lines <n>` | how many lines per pod | `"100"` |
+| `--previous` | the output of the previous (crashed) container |  |
+| `-f, --follow` | keep printing new output as it is written, until Ctrl-C |  |
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps logs my-app -n 3
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+── my-app-2c1edd-5f6f74f599-7wskf
+2026-12-23T19:50:35.200184983Z zinn:auto serving public on :8080
+```
+
+#### `zinnector apps env`
+
+An app's environment: plain variables and write-only secrets.
+
+```text
+zinnector apps env [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector apps env my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+
+Environment — my-app
+───────────────────
+NODE_ENV       production
+DATABASE_URL   (secret)
+```
+
+##### `zinnector apps env list`
+
+Plain variables with values, secrets by name only.
+
+```text
+zinnector apps env list [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps env list my-app --json
+```
+
+**What you see** — the same as `zinnector apps env`; secret values are never returned
+
+```text
+{
+  "env": { "NODE_ENV": "production" },
+  "secrets": ["DATABASE_URL"]
+}
+```
+
+##### `zinnector apps env set`
+
+Set variables; --secret stores them write-only. The app restarts to pick them up.
+
+```text
+zinnector apps env set [options] <app> <pairs...>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `pairs...` | yes | KEY=value pairs |
+
+| option | what it does | default |
+|---|---|---|
+| `--secret` | store as secrets (values are never shown again) |  |
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps env set my-app DATABASE_URL=postgres://… --secret
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); the app restarts on a new release to pick it up
+
+```text
+✔ set DATABASE_URL on my-app (secret)
+```
+
+##### `zinnector apps env unset`
+
+Remove variables or secrets.
+
+```text
+zinnector apps env unset [options] <app> <keys...>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `keys...` | yes | variable names |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps env unset my-app NODE_ENV DATABASE_URL
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+✔ removed NODE_ENV, DATABASE_URL from my-app
+```
+
+#### `zinnector apps domains`
+
+An app's custom domains.
+
+```text
+zinnector apps domains [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector apps domains my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+
+Domains — my-app
+───────────────
+built-in   my-app-2c1edd.zinndeploy.app
+custom     app.example.com
+```
+
+##### `zinnector apps domains list`
+
+The app's address and custom domains.
+
+```text
+zinnector apps domains list [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps domains list my-app
+```
+
+**What you see** — the same as `zinnector apps domains`
+
+```text
+
+Domains — my-app
+───────────────
+built-in   my-app-2c1edd.zinndeploy.app
+```
+
+##### `zinnector apps domains add`
+
+Attach a custom domain (paid plans).
+
+```text
+zinnector apps domains add [options] <app> <domain>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `domain` | yes | e.g. app.example.com (point a CNAME at the app's built-in address) |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps domains add my-app app.example.com
+```
+
+**What you see** — your own domain comes with a paid plan; a free app is told so and offered the upgrade
+
+```text
+✔ app.example.com added to my-app
+→ point a CNAME for app.example.com at my-app-2c1edd.zinndeploy.app
+```
+
+##### `zinnector apps domains rm`
+
+Detach a custom domain.
+
+```text
+zinnector apps domains rm [options] <app> <domain>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `domain` | yes | the custom domain to remove |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps domains rm my-app app.example.com
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ app.example.com removed from my-app
+```
+
+#### `zinnector apps previews`
+
+Preview apps, one per pull request: list them, turn them on or off.
+
+```text
+zinnector apps previews [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector apps previews my-app
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+
+Previews — my-app  on
+─────────────────────
+pull request   status    commit    address
+#12            running   3f9c2ab   https://my-app-2c1edd-pr12.zinndeploy.app
+```
+
+##### `zinnector apps previews list`
+
+The app's open pull request previews and their addresses.
+
+```text
+zinnector apps previews list [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the production app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps previews list my-app
+```
+
+**What you see** — the same as `zinnector apps previews`
+
+```text
+
+Previews — my-app  on
+─────────────────────
+pull request   status    commit    address
+#12            running   3f9c2ab   https://my-app-2c1edd-pr12.zinndeploy.app
+```
+
+##### `zinnector apps previews on`
+
+Build a preview app for every pull request (the default).
+
+```text
+zinnector apps previews on [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the production app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps previews on my-app
+```
+
+**What you see** — previews need a paid plan; each pull request from the same repository gets its own app
+
+```text
+✔ pull request previews on for my-app
+```
+
+##### `zinnector apps previews off`
+
+Stop building previews (open ones stay until their pull request closes).
+
+```text
+zinnector apps previews off [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the production app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps previews off my-app
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ pull request previews off for my-app
+```
+
+#### `zinnector apps diagnose`
+
+Why the newest build or run failed, and the steps to fix it.
+
+```text
+zinnector apps diagnose [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps diagnose my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+{
+  "status": "running",
+  "stage": "none",
+  "cause": "",
+  "fix": []
+}
+```
+
+#### `zinnector apps usage`
+
+This month's metered usage against the plan's limits.
+
+```text
+zinnector apps usage [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps usage my-app
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
+
+```text
+{
+  "period": "2026-12-01",
+  "throttled": false,
+  "meters": { "requests": { "used": 630, "limit": 1500000, "pct": 0 } }
+}
+```
+
+#### `zinnector apps delete`
+
+Delete an app and everything it runs.
+
+```text
+zinnector apps delete [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `-y, --yes` | do not ask |  |
+
+**Example**
+
+```bash
+zinnector apps delete my-app --yes
+```
+
+**What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); without --yes it asks, and refuses when nobody is there to answer
+
+```text
+✔ my-app deleted
+```
+
+
 ### `zinnector php`
 
 Show or switch a site's PHP version.
@@ -2177,6 +2952,19 @@ is a documented operation in the OpenAPI spec, so nothing here can do something 
 
 Zinn Digital® Ltd · [zinndigital.com](https://zinndigital.com)
 
+## zinn — Zinn Deploy apps
+
+Installing `zinnector` also installs `zinn`, for Zinn Deploy container apps:
+
+```sh
+zinn login
+zinn deploy        # build the pushed branch of this repo and release it
+zinn dev           # run it locally with the live app's environment
+zinn deploy --app <id>   # deploy into an app you already have
+```
+
+Run `zinn --help` for every option.
+
 ---
 
 ## This repository
@@ -2186,10 +2974,10 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.8**, MIT-licensed, requiring
-Node `>=24.22.2`.
+currently **v0.1.10**, MIT-licensed, requiring
+Node `>=24.24.0`.
 
-It ships 17 command groups: `ai`, `api`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
+It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
 
 Issues and pull requests are welcome here. The CLI is built on the public
 [Zinn Digital API](https://zinndigital.com/developers); nothing in it needs access to

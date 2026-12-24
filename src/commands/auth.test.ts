@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeAPipedKey, isCollaboratorOnly, flattenMe } from "./auth.js";
+import { looksLikeAPipedKey, isCollaboratorOnly, flattenMe, keyOrgSummary } from "./auth.js";
+import { buildProgram, isBareInvocation } from "../program.js";
 
 /**
  * The two decisions `zinnector login` and `zinnector whoami` make before they touch a
@@ -62,5 +63,53 @@ describe("isCollaboratorOnly", () => {
     // the engine's own `is_restricted_principal` carries the identical guard for the identical
     // reason, and getting it wrong here would tell an owner they are a collaborator.
     expect(isCollaboratorOnly([])).toBe(false);
+  });
+});
+
+describe("keyOrgSummary (whoami for an API key)", () => {
+  const rows = [
+    { id: "o1", name: "Reseller" },
+    { id: "o2", name: "Client A" },
+    { id: "o3", name: "Client B" },
+  ];
+
+  it("names the key's OWN org, not a count of the subtree it can see", () => {
+    expect(keyOrgSummary("o2", rows)).toEqual({ org_id: "o2", org_name: "Client A" });
+  });
+
+  it("falls back to the id when the own org is not in the listing", () => {
+    expect(keyOrgSummary("o9", null)).toEqual({ org_id: "o9", org_name: "o9" });
+  });
+
+  it("counts, never guesses, when the key's own org is unknown", () => {
+    expect(keyOrgSummary(undefined, rows).org_name).toBe("3 organisations in scope");
+    expect(keyOrgSummary(undefined, [{ id: "o1", name: "Reseller" }]).org_id).toBe("o1");
+  });
+});
+
+describe("help banner", () => {
+  const BANNER = "Zinnector — the Zinn Digital developer CLI";
+
+  it("shows on the top-level help only, not above every subcommand's usage", () => {
+    const program = buildProgram();
+    let root = "";
+    let login = "";
+    program.configureOutput({ writeOut: (s) => (root += s) });
+    program.outputHelp();
+    const sub = program.commands.find((c) => c.name() === "login");
+    expect(sub).toBeDefined();
+    sub?.configureOutput({ writeOut: (s) => (login += s) });
+    sub?.outputHelp();
+    expect(root).toContain(BANNER);
+    expect(login).toContain("Usage: zinnector login");
+    expect(login).not.toContain(BANNER);
+  });
+});
+
+describe("bare zinnector (winget validation launches it with no arguments)", () => {
+  it("is bare only with nothing after the script", () => {
+    expect(isBareInvocation(["node", "zinnector"])).toBe(true);
+    expect(isBareInvocation(["node", "zinnector", "--help"])).toBe(false);
+    expect(isBareInvocation(["node", "zinnector", "sites"])).toBe(false);
   });
 });

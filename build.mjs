@@ -17,8 +17,9 @@ import { chmod } from "node:fs/promises";
 // tree of its own, which keeps this package out of the way of the workspace's
 // supply-chain policy (pnpm-workspace.yaml, CLAUDE.md §2.2).
 const options = {
-  entryPoints: ["src/index.ts"],
-  outfile: "dist/index.js",
+  // Two binaries, one package: `zinnector` (WordPress) and `zinn` (Zinn Deploy apps, ZDGROW-11).
+  entryPoints: { index: "src/index.ts", zinn: "src/zinn.ts" },
+  outdir: "dist",
   bundle: true,
   platform: "node",
   target: "node24",
@@ -37,4 +38,5 @@ if (process.argv.includes("--watch")) {
 } else {
   await build(options);
   await chmod("dist/index.js", 0o755);
+  await chmod("dist/zinn.js", 0o755);
 }

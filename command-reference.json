@@ -1,5 +1,5 @@
 {
-  "version": "0.1.8",
+  "version": "0.1.10",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -848,6 +848,720 @@
         "command": "zinnector deploys example.com",
         "output": "\nDeploys — example.com  ·  2\n───────────────────────────────────────────────────────────\nstatus  commit  branch  trigger  started                      message\nlive    —       —       manual   2026-09-14T09:06:39.685554Z  —\nlive    —       —       manual   2026-09-14T01:29:20.196957Z  —\n",
         "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted"
+      }
+    },
+    {
+      "name": "apps",
+      "usage": "zinnector apps [options] [command]",
+      "description": "Zinn® Deploy container apps: create, deploy from git or an image, logs, env, domains, rollback",
+      "arguments": [],
+      "options": [],
+      "subcommands": [
+        {
+          "name": "apps list",
+          "usage": "zinnector apps list [options]",
+          "description": "list the organisation's apps, their status and live address",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps list --org 01a214ed-58e4-7463-9f62-d8fe307aa9ed",
+            "note": "--org names a client sub-account when the key reaches several",
+            "output": "\nApps  ·  2\n───────────\napp                     status    plan       release   address\nmy-app                  running   ctr_free   r3        https://my-app-2c1edd.zinndeploy.app\nshop-api                running   ctr_512m   r4        https://shop-api-936e52.zinndeploy.app\n"
+          }
+        },
+        {
+          "name": "apps create",
+          "usage": "zinnector apps create [options] <name>",
+          "description": "create an app (nothing runs until its first deploy)",
+          "arguments": [
+            {
+              "name": "name",
+              "required": true,
+              "variadic": false,
+              "description": "the app's name"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--plan <code>",
+              "description": "ctr_free, ctr_512m, ctr_1g, ctr_2g, ctr_4g or ctr_8g",
+              "default": "ctr_free"
+            },
+            {
+              "flags": "--port <n>",
+              "description": "the port the app listens on"
+            },
+            {
+              "flags": "--health <path>",
+              "description": "health-check path, e.g. /healthz"
+            },
+            {
+              "flags": "--env <KEY=value...>",
+              "description": "plain environment variables"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps create my-app --port 8080",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "✔ created my-app (ctr_free) · 01a2a477-bed3-76c7-954a-a7e10495d583\n→ next: zinnector apps deploy my-app --git https://github.com/you/repo"
+          }
+        },
+        {
+          "name": "apps status",
+          "usage": "zinnector apps status [options] <app>",
+          "description": "one app: status, release, address, plan, env names",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps status my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "\nmy-app  ·  01a2a477-bed3-76c7-954a-a7e10495d583\n───────────────────────────────────────────────\nstatus        running\naddress       https://my-app-2c1edd.zinndeploy.app\nplan          ctr_free\nrelease       r3\nport          8080\nhealth path   —\nauto deploy   on\ndomains       —\nenv           NODE_ENV\nsecrets       DATABASE_URL\n"
+          }
+        },
+        {
+          "name": "apps deploy",
+          "usage": "zinnector apps deploy [options] [target]",
+          "description": "deploy a local folder (no git needed), build a public git repository, or deploy an image",
+          "arguments": [
+            {
+              "name": "target",
+              "required": false,
+              "variadic": false,
+              "description": "a local folder to deploy (e.g. .), or the app with --git / --image"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--app <app>",
+              "description": "the app to deploy a folder to (default: .zinn/app.json, else the folder's name)"
+            },
+            {
+              "flags": "--git <url>",
+              "description": "a public git repository to build"
+            },
+            {
+              "flags": "--ref <ref>",
+              "description": "branch, tag or commit to build"
+            },
+            {
+              "flags": "--dockerfile <path>",
+              "description": "Dockerfile path, or zinn:auto to detect the stack",
+              "default": "zinn:auto"
+            },
+            {
+              "flags": "--image <ref>",
+              "description": "deploy this image instead of building"
+            },
+            {
+              "flags": "--no-wait",
+              "description": "return once the build is queued"
+            },
+            {
+              "flags": "--timeout <minutes>",
+              "description": "how long to wait",
+              "default": "20"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps deploy my-app --git https://github.com/you/repo",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); zero-config (zinn:auto) unless --dockerfile names one; --image deploys a ready image instead",
+            "output": "→ build #1 queued\n→ build #1 building\n✔ build #1 succeeded\n✔ running · https://my-app-2c1edd.zinndeploy.app"
+          }
+        },
+        {
+          "name": "apps builds",
+          "usage": "zinnector apps builds [options] <app>",
+          "description": "an app's builds, newest first",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps builds my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "\nBuilds — my-app  ·  1\n─────────────────────\nbuild   status      source                         release   started\n#1      succeeded   github.com/you/repo.git@main   r1        2026-12-23 19:45\n"
+          }
+        },
+        {
+          "name": "apps releases",
+          "usage": "zinnector apps releases [options] <app>",
+          "description": "every release of an app, newest first",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps releases my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "\nReleases — my-app  ·  2\n───────────────────────\nrelease   status       image                                          created\nr2        live         cr.zinndigital.com/c/…/my-app-2c1edd@9c55fcc666bc     2026-12-23 19:50\nr1        superseded   cr.zinndigital.com/c/…/my-app-2c1edd@2e591e0c116b     2026-12-22 12:45\n"
+          }
+        },
+        {
+          "name": "apps rollback",
+          "usage": "zinnector apps rollback [options] <app>",
+          "description": "go back to an earlier release (runs as a new release)",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--to <release>",
+              "description": "the release number (default: the one before the live one)"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "-y, --yes",
+              "description": "do not ask"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps rollback my-app --to 1 --yes",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); without --to it goes back to the release before the live one",
+            "output": "→ rolling out\n✔ running · https://my-app-2c1edd.zinndeploy.app"
+          }
+        },
+        {
+          "name": "apps restart",
+          "usage": "zinnector apps restart [options] <app>",
+          "description": "restart the running release",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps restart my-app",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "✔ restarting my-app"
+          }
+        },
+        {
+          "name": "apps logs",
+          "usage": "zinnector apps logs [options] <app>",
+          "description": "the tail of an app's live output, per pod",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "-n, --lines <n>",
+              "description": "how many lines per pod",
+              "default": "100"
+            },
+            {
+              "flags": "--previous",
+              "description": "the output of the previous (crashed) container"
+            },
+            {
+              "flags": "-f, --follow",
+              "description": "keep printing new output as it is written, until Ctrl-C"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps logs my-app -n 3",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "── my-app-2c1edd-5f6f74f599-7wskf\n2026-12-23T19:50:35.200184983Z zinn:auto serving public on :8080\n"
+          }
+        },
+        {
+          "name": "apps env",
+          "usage": "zinnector apps env [options] [command]",
+          "description": "an app's environment: plain variables and write-only secrets",
+          "arguments": [],
+          "options": [],
+          "subcommands": [
+            {
+              "name": "apps env list",
+              "usage": "zinnector apps env list [options] <app>",
+              "description": "plain variables with values, secrets by name only",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                },
+                {
+                  "flags": "--json",
+                  "description": "machine-readable output"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps env list my-app --json",
+                "note": "the same as `zinnector apps env`; secret values are never returned",
+                "output": "{\n  \"env\": { \"NODE_ENV\": \"production\" },\n  \"secrets\": [\"DATABASE_URL\"]\n}"
+              }
+            },
+            {
+              "name": "apps env set",
+              "usage": "zinnector apps env set [options] <app> <pairs...>",
+              "description": "set variables; --secret stores them write-only. The app restarts to pick them up",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                },
+                {
+                  "name": "pairs",
+                  "required": true,
+                  "variadic": true,
+                  "description": "KEY=value pairs"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--secret",
+                  "description": "store as secrets (values are never shown again)"
+                },
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps env set my-app DATABASE_URL=postgres://… --secret",
+                "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); the app restarts on a new release to pick it up",
+                "output": "✔ set DATABASE_URL on my-app (secret)"
+              }
+            },
+            {
+              "name": "apps env unset",
+              "usage": "zinnector apps env unset [options] <app> <keys...>",
+              "description": "remove variables or secrets",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                },
+                {
+                  "name": "keys",
+                  "required": true,
+                  "variadic": true,
+                  "description": "variable names"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps env unset my-app NODE_ENV DATABASE_URL",
+                "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+                "output": "✔ removed NODE_ENV, DATABASE_URL from my-app"
+              }
+            }
+          ],
+          "example": {
+            "command": "zinnector apps env my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "\nEnvironment — my-app\n───────────────────\nNODE_ENV       production\nDATABASE_URL   (secret)\n"
+          }
+        },
+        {
+          "name": "apps domains",
+          "usage": "zinnector apps domains [options] [command]",
+          "description": "an app's custom domains",
+          "arguments": [],
+          "options": [],
+          "subcommands": [
+            {
+              "name": "apps domains list",
+              "usage": "zinnector apps domains list [options] <app>",
+              "description": "the app's address and custom domains",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps domains list my-app",
+                "note": "the same as `zinnector apps domains`",
+                "output": "\nDomains — my-app\n───────────────\nbuilt-in   my-app-2c1edd.zinndeploy.app\n"
+              }
+            },
+            {
+              "name": "apps domains add",
+              "usage": "zinnector apps domains add [options] <app> <domain>",
+              "description": "attach a custom domain (paid plans)",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                },
+                {
+                  "name": "domain",
+                  "required": true,
+                  "variadic": false,
+                  "description": "e.g. app.example.com (point a CNAME at the app's built-in address)"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps domains add my-app app.example.com",
+                "note": "your own domain comes with a paid plan; a free app is told so and offered the upgrade",
+                "output": "✔ app.example.com added to my-app\n→ point a CNAME for app.example.com at my-app-2c1edd.zinndeploy.app"
+              }
+            },
+            {
+              "name": "apps domains rm",
+              "usage": "zinnector apps domains rm [options] <app> <domain>",
+              "description": "detach a custom domain",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                },
+                {
+                  "name": "domain",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the custom domain to remove"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps domains rm my-app app.example.com",
+                "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+                "output": "✔ app.example.com removed from my-app"
+              }
+            }
+          ],
+          "example": {
+            "command": "zinnector apps domains my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "\nDomains — my-app\n───────────────\nbuilt-in   my-app-2c1edd.zinndeploy.app\ncustom     app.example.com\n"
+          }
+        },
+        {
+          "name": "apps previews",
+          "usage": "zinnector apps previews [options] [command]",
+          "description": "preview apps, one per pull request: list them, turn them on or off",
+          "arguments": [],
+          "options": [],
+          "subcommands": [
+            {
+              "name": "apps previews list",
+              "usage": "zinnector apps previews list [options] <app>",
+              "description": "the app's open pull request previews and their addresses",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the production app, by name, host or id"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                },
+                {
+                  "flags": "--json",
+                  "description": "machine-readable output"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps previews list my-app",
+                "note": "the same as `zinnector apps previews`",
+                "output": "\nPreviews — my-app  on\n─────────────────────\npull request   status    commit    address\n#12            running   3f9c2ab   https://my-app-2c1edd-pr12.zinndeploy.app\n"
+              }
+            },
+            {
+              "name": "apps previews on",
+              "usage": "zinnector apps previews on [options] <app>",
+              "description": "build a preview app for every pull request (the default)",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the production app, by name, host or id"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps previews on my-app",
+                "note": "previews need a paid plan; each pull request from the same repository gets its own app",
+                "output": "✔ pull request previews on for my-app"
+              }
+            },
+            {
+              "name": "apps previews off",
+              "usage": "zinnector apps previews off [options] <app>",
+              "description": "stop building previews (open ones stay until their pull request closes)",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the production app, by name, host or id"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps previews off my-app",
+                "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+                "output": "✔ pull request previews off for my-app"
+              }
+            }
+          ],
+          "example": {
+            "command": "zinnector apps previews my-app",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "\nPreviews — my-app  on\n─────────────────────\npull request   status    commit    address\n#12            running   3f9c2ab   https://my-app-2c1edd-pr12.zinndeploy.app\n"
+          }
+        },
+        {
+          "name": "apps diagnose",
+          "usage": "zinnector apps diagnose [options] <app>",
+          "description": "why the newest build or run failed, and the steps to fix it",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps diagnose my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "{\n  \"status\": \"running\",\n  \"stage\": \"none\",\n  \"cause\": \"\",\n  \"fix\": []\n}"
+          }
+        },
+        {
+          "name": "apps usage",
+          "usage": "zinnector apps usage [options] <app>",
+          "description": "this month's metered usage against the plan's limits",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps usage my-app",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+            "output": "{\n  \"period\": \"2026-12-01\",\n  \"throttled\": false,\n  \"meters\": { \"requests\": { \"used\": 630, \"limit\": 1500000, \"pct\": 0 } }\n}"
+          }
+        },
+        {
+          "name": "apps delete",
+          "usage": "zinnector apps delete [options] <app>",
+          "description": "delete an app and everything it runs",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "-y, --yes",
+              "description": "do not ask"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps delete my-app --yes",
+            "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); without --yes it asks, and refuses when nobody is there to answer",
+            "output": "✔ my-app deleted"
+          }
+        }
+      ],
+      "example": {
+        "command": "zinnector apps",
+        "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
+        "output": "\nApps  ·  2\n───────────\napp                     status    plan       release   address\nmy-app                  running   ctr_free   r3        https://my-app-2c1edd.zinndeploy.app\nshop-api                running   ctr_512m   r4        https://shop-api-936e52.zinndeploy.app\n"
       }
     },
     {

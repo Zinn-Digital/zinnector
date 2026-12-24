@@ -77,6 +77,24 @@ export function isCollaboratorOnly(memberships: readonly { role: string }[]): bo
 }
 
 /**
+ * Who an API key is, for `whoami`. The key's own org (`/v1/api-keys/current`) wins: a
+ * reseller key sees a whole subtree in `/v1/orgs`, and "29 organisations in scope" never
+ * said which one the key belongs to. Without it, one listed org is unambiguous; more is a count.
+ */
+export function keyOrgSummary(
+  ownOrgId: string | undefined,
+  rows: readonly { id?: string; name?: string }[] | null,
+): Me {
+  if (ownOrgId) {
+    const own = rows?.find((r) => r.id === ownOrgId);
+    return { org_id: ownOrgId, org_name: own?.name ?? ownOrgId };
+  }
+  if (rows === null) return { org_name: "not listable with this key's scopes" };
+  if (rows.length === 1) return { org_id: rows[0]?.id, org_name: rows[0]?.name };
+  return { org_name: `${rows.length} organisations in scope` };
+}
+
+/**
  * The profile a subcommand was asked for.
  *
  * ⛔⛔ W43-81: the ROOT program declares `--profile` too, and commander gives an option to the
@@ -208,13 +226,18 @@ Two ways in, and they mean different things:
           },
         );
         // ⛔ The FIRST org is not "the key's org": `/v1/orgs` returns the whole subtree a
-        // reseller can see. With more than one we say how many rather than choose (§2.44).
-        me =
-          rows === null
-            ? { org_name: "not listable with this key's scopes" }
-            : rows.length === 1
-              ? { org_id: rows[0]?.id, org_name: rows[0]?.name }
-              : { org_name: `${rows.length} organisations in scope` };
+        // reseller can see. The key's OWN org comes from `/v1/api-keys/current`; only when
+        // that cannot be read do we say how many rather than choose (§2.44).
+        const ownOrgId = await api
+          .get<{ org_id?: string }>("/v1/api-keys/current")
+          .then((k) => k.org_id)
+          .catch((inner: unknown) => {
+            if (inner instanceof ApiError && (inner.status === 403 || inner.status === 404)) {
+              return undefined;
+            }
+            throw inner;
+          });
+        me = keyOrgSummary(ownOrgId, rows);
       }
 
       const collaborator = isCollaboratorOnly(me.memberships ?? []);

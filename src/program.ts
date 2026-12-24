@@ -18,6 +18,7 @@ import { registerPull } from "./commands/pull.js";
 import { registerSync } from "./commands/sync.js";
 import { registerMcp } from "./commands/mcp.js";
 import { registerApi } from "./commands/api.js";
+import { registerApps } from "./commands/apps.js";
 
 const BANNER = `
 ${pc.bold("Zinnector")} ${pc.dim("— the Zinn Digital developer CLI")}
@@ -52,6 +53,11 @@ ${pc.bold("Notes")}
   api    ${pc.cyan("https://zinndigital.com/developers/api")}
 `;
 
+/** `zinnector` with no command and no option: `node <script>` and nothing after it. */
+export function isBareInvocation(argv: readonly string[]): boolean {
+  return argv.length <= 2;
+}
+
 export function buildProgram(): Command {
   const program = new Command();
 
@@ -61,7 +67,9 @@ export function buildProgram(): Command {
     .version(VERSION, "-V, --version", "print the version")
     .option("--profile <name>", "use a named credential profile")
     .showHelpAfterError(pc.dim("(run `zinnector --help`)"))
-    .addHelpText("beforeAll", BANNER)
+    // The banner introduces the CLI, so only the top-level help shows it: printing it above
+    // every subcommand's usage (login --help) buried the options (ZINNECTOR-AUDIT).
+    .addHelpText("before", BANNER)
     .addHelpText("afterAll", FOOTER);
 
   // Local-first: these four need no account at all, which is the point.
@@ -77,6 +85,7 @@ export function buildProgram(): Command {
   registerSync(program);
   registerCheck(program);
   registerPush(program);
+  registerApps(program);
 
   // Operating a site.
   registerHosting(program);
