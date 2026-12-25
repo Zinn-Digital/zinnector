@@ -6,6 +6,7 @@
 //   zinn deploy [dir]   build the directory's pushed git branch and release it
 //                       (signed out: a 24-hour trial with a claim link, ZDGROW-02)
 //   zinn dev [dir]      run it locally with the live app's environment
+//                       (--db: and its managed database, opened to this computer)
 //
 // ⛔ A build clones the PUBLIC https remote at the pushed branch (`POST /v1/containers/{id}/builds`)
 // — it never sees the working tree. So deploy refuses uncommitted or unpushed work rather than
@@ -19,6 +20,7 @@ import { join, resolve } from "node:path";
 import { Command } from "commander";
 
 import { ZinnApi, sleep } from "../lib/api.js";
+import { listDatabases, pickDatabase } from "../commands/apps.js";
 import { registerAuth } from "../commands/auth.js";
 import { ApiError, ZinnectorError } from "../lib/errors.js";
 import { currentBranch, dirtyPaths, git, originUrl } from "../lib/git.js";
@@ -34,6 +36,7 @@ import {
   dotenv,
   missingSecrets,
 } from "./core.js";
+import { CONTAINER_CA, openDatabase, type DevDatabase } from "./devdb.js";
 
 interface ContainerApp {
   id: string;
@@ -298,14 +301,24 @@ function run(
 ): Promise<number> {
   return new Promise((done) => {
     const child = spawn(cmd, args, { cwd: dir, env, stdio: "inherit", shell });
-    child.on("exit", (code) => done(code ?? 1));
-    child.on("error", () => done(127));
+    // Ctrl+C reaches the app too. We outlive it, so what `--db` opened is closed again.
+    const onInt = (): void => {};
+    const onTerm = (): void => void child.kill("SIGTERM");
+    process.on("SIGINT", onInt);
+    process.on("SIGTERM", onTerm);
+    const end = (code: number): void => {
+      process.off("SIGINT", onInt);
+      process.off("SIGTERM", onTerm);
+      done(code);
+    };
+    child.on("exit", (code) => end(code ?? 1));
+    child.on("error", () => end(127));
   });
 }
 
 async function dev(
   dirArg: string,
-  opts: { profile?: string; cmd?: string; printEnv?: boolean },
+  opts: { profile?: string; cmd?: string; printEnv?: boolean; db?: string | boolean },
 ): Promise<void> {
   const dir = resolve(dirArg);
   const link = (await readLink(dir)) ?? needLink(dir);
@@ -316,15 +329,50 @@ async function dev(
     return;
   }
   heading("zinn dev", `${app.name} — environment of https://${app.host}`);
-  const missing = missingSecrets(app.secret_names, process.env);
-  for (const name of missing) {
+  let database: DevDatabase | null = null;
+  const local: NodeJS.ProcessEnv = { ...process.env };
+  if (opts.db) {
+    const ref = typeof opts.db === "string" ? opts.db : undefined;
+    const db = pickDatabase(await listDatabases(api), ref, app.name, {
+      buy: "zinn dev --db",
+      choose: "zinn dev --db",
+    });
+    log.step(`opening ${pc.bold(db.label)} to this computer`);
+    database = await openDatabase(api, db, dir);
+    local["DATABASE_URL"] = database.dsn(database.caFile);
     log.warn(
-      `secret ${pc.bold(name)} is set on the live app; its value is never sent back — export it here`,
+      `DATABASE_URL is the LIVE database ${pc.bold(db.label)}: what the app writes here is real. ` +
+        `Open to ${database.addresses.join(", ")} until the app stops`,
     );
   }
-  const env = { ...process.env, ...app.env, PORT: String(app.port) };
+  try {
+    process.exitCode = await runLocally(dir, app, local, opts.cmd, database);
+  } finally {
+    await database?.close();
+  }
+}
+
+async function runLocally(
+  dir: string,
+  app: ContainerApp,
+  local: NodeJS.ProcessEnv,
+  cmd: string | undefined,
+  database: DevDatabase | null,
+): Promise<number> {
+  const missing = missingSecrets(app.secret_names, local);
+  for (const name of missing) {
+    log.warn(
+      `secret ${pc.bold(name)} is set on the live app; its value is never sent back — export it here` +
+        (name === "DATABASE_URL" ? ", or run zinn dev --db" : ""),
+    );
+  }
+  const env: NodeJS.ProcessEnv = { ...local, ...app.env, PORT: String(app.port) };
+  if (database) {
+    env["DATABASE_URL"] = local["DATABASE_URL"];
+    env["PGSSLROOTCERT"] = database.caFile;
+  }
   const plan = devPlan({
-    command: opts.cmd,
+    command: cmd,
     hasDockerfile: existsSync(join(dir, "Dockerfile")),
     packageScripts: await readScripts(dir),
     port: app.port,
@@ -344,13 +392,22 @@ async function dev(
     log.step(`docker build -t ${tag} .`);
     code = await run("docker", ["build", "-t", tag, "."], dir, process.env);
     if (code === 0) {
-      const pass = missing.length ? [] : app.secret_names.flatMap((n) => ["-e", n]);
+      const names = new Set(app.secret_names.filter((n) => !missing.includes(n)));
+      if (database) {
+        names.add("DATABASE_URL");
+        local["DATABASE_URL"] = database.dsn(CONTAINER_CA);
+      }
+      const pass = [...names].flatMap((n) => ["-e", n]);
+      if (database) {
+        pass.push("-e", `PGSSLROOTCERT=${CONTAINER_CA}`);
+        pass.push("-v", `${database.caFile}:${CONTAINER_CA}:ro`);
+      }
       log.step(`docker run on http://localhost:${plan.port}`);
       code = await run(
         "docker",
         ["run", "--rm", "-p", `${plan.port}:${plan.port}`, "--env-file", envFile, ...pass, tag],
         dir,
-        process.env,
+        local,
       );
     }
   } else {
@@ -359,7 +416,7 @@ async function dev(
       remedy: 'zinn dev --cmd "python app.py"',
     });
   }
-  process.exitCode = code;
+  return code;
 }
 
 export function buildZinnProgram(): Command {
@@ -407,8 +464,17 @@ export function buildZinnProgram(): Command {
       "the command that starts the app (otherwise npm run dev/start, or the Dockerfile)",
     )
     .option("--print-env", "print the live app's plain environment as a .env file and exit")
-    .action(async (dir: string, o: { cmd?: string; printEnv?: boolean }) => {
-      await dev(dir, { profile: program.opts()["profile"], cmd: o.cmd, printEnv: o.printEnv });
+    .option(
+      "--db [database]",
+      "also use the live managed PostgreSQL database, by name or id (default: your only one): sets DATABASE_URL and opens the database to this computer until the app stops",
+    )
+    .action(async (dir: string, o: { cmd?: string; printEnv?: boolean; db?: string | boolean }) => {
+      await dev(dir, {
+        profile: program.opts()["profile"],
+        cmd: o.cmd,
+        printEnv: o.printEnv,
+        db: o.db,
+      });
     });
 
   return program;

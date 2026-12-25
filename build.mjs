@@ -1,5 +1,6 @@
 import { build, context } from "esbuild";
 import { chmod } from "node:fs/promises";
+import { join } from "node:path";
 
 // The published artefact must be self-contained: a consumer runs
 // `npm i -g zinnector` and gets one bundled file plus `commander` and
@@ -16,16 +17,20 @@ import { chmod } from "node:fs/promises";
 // esbuild rather than a higher-level bundler on purpose: it has no dependency
 // tree of its own, which keeps this package out of the way of the workspace's
 // supply-chain policy (pnpm-workspace.yaml, CLAUDE.md §2.2).
+// `--outdir=<dir>` builds elsewhere, so the packed-file test never touches dist/.
+const outdir = process.argv.find((a) => a.startsWith("--outdir="))?.slice(9) ?? "dist";
 const options = {
   // Two binaries, one package: `zinnector` (WordPress) and `zinn` (Zinn Deploy apps, ZDGROW-11).
   entryPoints: { index: "src/index.ts", zinn: "src/zinn.ts" },
-  outdir: "dist",
+  outdir,
   bundle: true,
   platform: "node",
   target: "node24",
   format: "esm",
   sourcemap: false,
-  minify: false,
+  // Whitespace only: names and syntax stay readable. esbuild keeps a comment that sits inside an
+  // expression, and ours cite internal records; this is the option that drops every comment.
+  minifyWhitespace: true,
   external: ["commander", "picocolors"],
   banner: { js: "#!/usr/bin/env node" },
   logLevel: "info",
@@ -37,6 +42,6 @@ if (process.argv.includes("--watch")) {
   console.log("watching…");
 } else {
   await build(options);
-  await chmod("dist/index.js", 0o755);
-  await chmod("dist/zinn.js", 0o755);
+  await chmod(join(outdir, "index.js"), 0o755);
+  await chmod(join(outdir, "zinn.js"), 0o755);
 }

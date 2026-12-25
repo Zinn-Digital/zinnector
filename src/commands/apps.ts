@@ -69,7 +69,7 @@ export interface ManagedDb {
   port?: number;
 }
 
-async function listDatabases(api: ZinnApi): Promise<ManagedDb[]> {
+export async function listDatabases(api: ZinnApi): Promise<ManagedDb[]> {
   const res = await api.get<{ databases?: ManagedDb[] }>("/v1/databases");
   return (res.databases ?? []).filter((d) => d.status !== "deleted" && d.status !== "deleting");
 }
@@ -79,6 +79,10 @@ export function pickDatabase(
   rows: ManagedDb[],
   ref: string | undefined,
   appName: string,
+  retry: { buy: string; choose: string } = {
+    buy: `zinnector apps db add ${appName}`,
+    choose: `zinnector apps db add ${appName}`,
+  },
 ): ManagedDb {
   if (ref) {
     const want = ref.toLowerCase();
@@ -88,7 +92,7 @@ export function pickDatabase(
       message: `no managed database called ${ref}`,
       remedy: rows.length
         ? `one of: ${rows.map((d) => d.label).join(", ")}`
-        : `buy one at ${DATABASES_URL}, then: zinnector apps db add ${appName}`,
+        : `buy one at ${DATABASES_URL}, then: ${retry.buy}`,
     });
   }
   const pg = rows.filter((d) => d.engine === "postgres");
@@ -96,12 +100,12 @@ export function pickDatabase(
   if (pg.length === 0) {
     throw new ZinnectorError({
       message: "this account has no managed PostgreSQL database yet",
-      remedy: `buy one at ${DATABASES_URL}, then: zinnector apps db add ${appName}`,
+      remedy: `buy one at ${DATABASES_URL}, then: ${retry.buy}`,
     });
   }
   throw new ZinnectorError({
     message: "this account has more than one PostgreSQL database: say which",
-    remedy: `zinnector apps db add ${appName} <${pg.map((d) => d.label).join("|")}>`,
+    remedy: `${retry.choose} <${pg.map((d) => d.label).join("|")}>`,
   });
 }
 

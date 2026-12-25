@@ -26,6 +26,20 @@ describe("operation catalogue (generated from openapi/openapi.yaml)", () => {
     expect(new Set(OPERATIONS.map((o) => o.id)).size).toBe(OPERATIONS.length);
   });
 
+  it("shows no internal tracker id in a summary", () => {
+    // The yaml cites build-plan rows (`(ANS-187)`, `za-211`, `P3-070`) for us; `zinnector api`
+    // prints the summary to a customer, so the generator strips them. 195 rows carried one.
+    const tracker =
+      /(?<![\w/.-])(?:P[0-9]{1,2}[a-c]?|PF|za|zs|ANS|GAP)-[0-9]{2,4}[a-z]?(?![\w-])|\bD[0-9]{4,6}\b|CLAUDE\.md/;
+    const bad = OPERATIONS.filter((o) => tracker.test(o.summary)).map(
+      (o) => `${o.id}: ${o.summary}`,
+    );
+    expect(bad).toEqual([]);
+    expect(tracker.test("Apply several at once (P3-070).")).toBe(true);
+    expect(tracker.test("Approve a hold-out (za-202).")).toBe(true);
+    expect(tracker.test("PHP 8.3 on port 2083, HTTP-2")).toBe(false);
+  });
+
   it("suggests near matches for an unknown id", () => {
     let remedy = "";
     try {

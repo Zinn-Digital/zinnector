@@ -144,32 +144,32 @@
   },
   "share": {
     "command": "zinnector share example.com dev@agency.test --role editor --reason \"rebuild the checkout\"",
-    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "note": "the exact shape the command prints; your domains, ids and dates will differ",
     "output": "Shared example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n────────────────────────────────────────────────────────────\n\n✔ invited dev@agency.test as editor\n  They have no account yet, so an invitation has been emailed. Until they\n  sign in and accept it they can see nothing; the moment they do, the site is theirs.\n\n→ what they do next, on their own machine:\n    npm i -g zinnector && zinnector login   # sign in as themselves\n    zinnector clone example.com   # pull the files down\n"
   },
   "collaborators": {
     "command": "zinnector collaborators example.com",
-    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints; your domains, ids and dates will differ",
     "output": "\nAccess to example.com  ·  3\n───────────────────────────────────────────────────────────\nwho              role    status   ends  why                                          grant\ndev@agency.test  viewer  revoked  —     Example Org— revoked immediately after       01a00000-0000-7000-8000-000000000000\ndev@agency.test  viewer  revoked  —     Example Org— revoked at the end of the walk  01a00001-0000-7000-8000-000000000001\ndev@agency.test  editor  revoked  —     Example Org— revoked at the end of the walk  01a00002-0000-7000-8000-000000000002\n"
   },
   "unshare": {
     "command": "zinnector unshare example.com dev@agency.test --yes",
-    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "note": "the exact shape the command prints; your domains, ids and dates will differ",
     "output": "✔ withdrew the invitation to dev@agency.test\n"
   },
   "invitations": {
     "command": "zinnector invitations",
-    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints; your domains, ids and dates will differ; with no subcommand it runs `list`",
     "output": "\nInvitations  ·  0\n──────────────────\n\n● nothing waiting for you\n"
   },
   "invitations list": {
     "command": "zinnector invitations list",
-    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "note": "captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints; your domains, ids and dates will differ",
     "output": "\nInvitations  ·  0\n──────────────────\n\n● nothing waiting for you\n"
   },
   "invitations accept": {
     "command": "zinnector invitations accept 01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77",
-    "note": "the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ",
+    "note": "the exact shape the command prints; your domains, ids and dates will differ",
     "output": "✔ you now have access to example.com\n"
   },
   "pull": {

@@ -656,7 +656,7 @@ zinnector share [options] <site> <email>
 zinnector share example.com dev@agency.test --role editor --reason "rebuild the checkout"
 ```
 
-**What you see** — the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — the exact shape the command prints; your domains, ids and dates will differ
 
 ```text
 Shared example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
@@ -694,7 +694,7 @@ zinnector collaborators [options] [site]
 zinnector collaborators example.com
 ```
 
-**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints; your domains, ids and dates will differ
 
 ```text
 
@@ -730,7 +730,7 @@ zinnector unshare [options] <site> <who>
 zinnector unshare example.com dev@agency.test --yes
 ```
 
-**What you see** — the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — the exact shape the command prints; your domains, ids and dates will differ
 
 ```text
 ✔ withdrew the invitation to dev@agency.test
@@ -751,7 +751,7 @@ zinnector invitations [options] [command]
 zinnector invitations
 ```
 
-**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ; with no subcommand it runs `list`
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints; your domains, ids and dates will differ; with no subcommand it runs `list`
 
 ```text
 
@@ -779,7 +779,7 @@ zinnector invitations list [options]
 zinnector invitations list
 ```
 
-**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — captured from a real run of 0.1.5 against production on 2026-09-14; domains, ids and single-use links substituted. the exact shape the command prints; your domains, ids and dates will differ
 
 ```text
 
@@ -807,7 +807,7 @@ zinnector invitations accept [options] <id>
 zinnector invitations accept 01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77
 ```
 
-**What you see** — the exact shape the command prints, from the source (W40-DEVTOOL added these after this file was last captured); your domains, ids and dates will differ
+**What you see** — the exact shape the command prints; your domains, ids and dates will differ
 
 ```text
 ✔ you now have access to example.com
@@ -3058,7 +3058,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.11**, MIT-licensed, requiring
+currently **v0.1.12**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
