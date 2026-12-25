@@ -56,6 +56,55 @@ export function previewsOf(app: ContainerApp, rows: ContainerApp[]): ContainerAp
     .sort((a, b) => (b.preview?.pr ?? 0) - (a.preview?.pr ?? 0));
 }
 
+/** Where a managed database is bought (the dashboard's Databases page). */
+export const DATABASES_URL = "https://app.zinndigital.com/databases";
+
+export interface ManagedDb {
+  id: string;
+  label: string;
+  engine: string;
+  engine_label?: string;
+  status: string;
+  host?: string;
+  port?: number;
+}
+
+async function listDatabases(api: ZinnApi): Promise<ManagedDb[]> {
+  const res = await api.get<{ databases?: ManagedDb[] }>("/v1/databases");
+  return (res.databases ?? []).filter((d) => d.status !== "deleted" && d.status !== "deleting");
+}
+
+/** The database ``ref`` names (id or name), or the account's only PostgreSQL one. */
+export function pickDatabase(
+  rows: ManagedDb[],
+  ref: string | undefined,
+  appName: string,
+): ManagedDb {
+  if (ref) {
+    const want = ref.toLowerCase();
+    const hit = rows.find((d) => d.id === ref || d.label.toLowerCase() === want);
+    if (hit) return hit;
+    throw new ZinnectorError({
+      message: `no managed database called ${ref}`,
+      remedy: rows.length
+        ? `one of: ${rows.map((d) => d.label).join(", ")}`
+        : `buy one at ${DATABASES_URL}, then: zinnector apps db add ${appName}`,
+    });
+  }
+  const pg = rows.filter((d) => d.engine === "postgres");
+  if (pg.length === 1) return pg[0]!;
+  if (pg.length === 0) {
+    throw new ZinnectorError({
+      message: "this account has no managed PostgreSQL database yet",
+      remedy: `buy one at ${DATABASES_URL}, then: zinnector apps db add ${appName}`,
+    });
+  }
+  throw new ZinnectorError({
+    message: "this account has more than one PostgreSQL database: say which",
+    remedy: `zinnector apps db add ${appName} <${pg.map((d) => d.label).join("|")}>`,
+  });
+}
+
 interface ContainerList {
   results?: ContainerApp[];
   plans?: {
@@ -905,7 +954,7 @@ export function registerApps(program: Command): void {
       .description(
         on
           ? "build a preview app for every pull request (the default)"
-          : "stop building previews (open ones stay until their pull request closes)",
+          : "stop building previews and remove the open preview apps now",
       )
       .option("--org <id>", "the organisation (default: the key's own)")
       .action(async (ref: string, opts: { org?: string }) => {
@@ -915,6 +964,67 @@ export function registerApps(program: Command): void {
         log.ok(`pull request previews ${on ? "on" : "off"} for ${pc.bold(app.name)}`);
       });
   }
+
+  const dbc = apps
+    .command("db")
+    .description("managed databases for an app: list them, attach one as DATABASE_URL");
+  dbc
+    .command("list", { isDefault: true })
+    .description("the account's managed databases (attach one with: zinnector apps db add)")
+    .option("--json", "machine-readable output")
+    .action(async (opts: { json?: boolean }) => {
+      const rows = await listDatabases(prof());
+      if (opts.json) return data(JSON.stringify(rows, null, 2));
+      heading("Managed databases", String(rows.length));
+      if (rows.length === 0) {
+        log.plain("");
+        log.info(`no managed database yet: buy one at ${DATABASES_URL}`);
+        log.plain("");
+        return;
+      }
+      table(
+        rows.map((d) => [
+          pc.bold(d.label),
+          d.engine_label ?? d.engine,
+          statusChip(d.status),
+          d.host ? `${d.host}:${d.port}` : pc.dim("—"),
+        ]),
+        { head: ["name", "engine", "status", "address"] },
+      );
+      log.plain("");
+    });
+  dbc
+    .command("add")
+    .argument("<app>", "the app, by name, host or id")
+    .argument("[database]", "the database, by name or id (default: your only PostgreSQL one)")
+    .description(
+      "attach a managed PostgreSQL database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up",
+    )
+    .option("--as <NAME>", "the secret's name in the app", "DATABASE_URL")
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .option("--json", "machine-readable output")
+    .action(
+      async (
+        ref: string,
+        dbRef: string | undefined,
+        opts: { as: string; org?: string; json?: boolean },
+      ) => {
+        const api = prof();
+        const app = await resolveApp(api, ref, opts.org);
+        const db = pickDatabase(await listDatabases(api), dbRef, app.name);
+        const res = await api.post<{
+          env_name: string;
+          allowed_addresses: string[];
+        }>(`/v1/containers/${app.id}/databases`, { database_id: db.id, env_name: opts.as });
+        if (opts.json) return data(JSON.stringify(res, null, 2));
+        log.ok(
+          `${pc.bold(db.label)} attached to ${pc.bold(app.name)} as ${pc.bold(res.env_name)} (secret)`,
+        );
+        log.dim(
+          `  allowed from ${res.allowed_addresses.join(", ")}; the app restarts to pick it up`,
+        );
+      },
+    );
 
   apps
     .command("diagnose")

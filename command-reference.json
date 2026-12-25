@@ -1,5 +1,5 @@
 {
-  "version": "0.1.10",
+  "version": "0.1.11",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -1445,7 +1445,7 @@
             {
               "name": "apps previews off",
               "usage": "zinnector apps previews off [options] <app>",
-              "description": "stop building previews (open ones stay until their pull request closes)",
+              "description": "stop building previews and remove the open preview apps now",
               "arguments": [
                 {
                   "name": "app",
@@ -1472,6 +1472,78 @@
             "command": "zinnector apps previews my-app",
             "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
             "output": "\nPreviews — my-app  on\n─────────────────────\npull request   status    commit    address\n#12            running   3f9c2ab   https://my-app-2c1edd-pr12.zinndeploy.app\n"
+          }
+        },
+        {
+          "name": "apps db",
+          "usage": "zinnector apps db [options] [command]",
+          "description": "managed databases for an app: list them, attach one as DATABASE_URL",
+          "arguments": [],
+          "options": [],
+          "subcommands": [
+            {
+              "name": "apps db list",
+              "usage": "zinnector apps db list [options]",
+              "description": "the account's managed databases (attach one with: zinnector apps db add)",
+              "arguments": [],
+              "options": [
+                {
+                  "flags": "--json",
+                  "description": "machine-readable output"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps db list",
+                "note": "the same as `zinnector apps db`",
+                "output": "\nManaged databases  1\n──────────────────────\nname     engine          status      address\norders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001\n"
+              }
+            },
+            {
+              "name": "apps db add",
+              "usage": "zinnector apps db add [options] <app> [database]",
+              "description": "attach a managed PostgreSQL database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                },
+                {
+                  "name": "database",
+                  "required": false,
+                  "variadic": false,
+                  "description": "the database, by name or id (default: your only PostgreSQL one)"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--as <NAME>",
+                  "description": "the secret's name in the app",
+                  "default": "DATABASE_URL"
+                },
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                },
+                {
+                  "flags": "--json",
+                  "description": "machine-readable output"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps db add my-app orders",
+                "note": "PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+                "output": "✔ orders attached to my-app as DATABASE_URL (secret)\n  allowed from 46.225.45.69; the app restarts to pick it up"
+              }
+            }
+          ],
+          "example": {
+            "command": "zinnector apps db",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "\nManaged databases  1\n──────────────────────\nname     engine          status      address\norders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001\n"
           }
         },
         {

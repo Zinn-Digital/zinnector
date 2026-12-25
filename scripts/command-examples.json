@@ -363,5 +363,20 @@
     "command": "zinnector apps previews off my-app",
     "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
     "output": "✔ pull request previews off for my-app"
+  },
+  "apps db": {
+    "command": "zinnector apps db",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "\nManaged databases  1\n──────────────────────\nname     engine          status      address\norders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001\n"
+  },
+  "apps db list": {
+    "command": "zinnector apps db list",
+    "note": "the same as `zinnector apps db`",
+    "output": "\nManaged databases  1\n──────────────────────\nname     engine          status      address\norders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001\n"
+  },
+  "apps db add": {
+    "command": "zinnector apps db add my-app orders",
+    "note": "PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "✔ orders attached to my-app as DATABASE_URL (secret)\n  allowed from 46.225.45.69; the app restarts to pick it up"
   }
 }

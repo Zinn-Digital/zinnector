@@ -208,7 +208,10 @@ export class ZinnApi {
 
       // 429 and 5xx are worth another go; everything else is the caller's fault
       // and retrying just bills the same wrong answer again (CLAUDE.md §2.37).
-      const retryable = res.status === 429 || (res.status >= 500 && res.status !== 501);
+      // A used-up trial allowance does not reopen in seconds, so it is never retried.
+      const retryable =
+        (res.status === 429 && !isTrialLimit(err.code)) ||
+        (res.status >= 500 && res.status !== 501);
       if (retryable && attempt < maxAttempts) {
         lastRetryable = err;
         const retryAfter = Number(res.headers.get("Retry-After"));
@@ -347,6 +350,17 @@ export class ZinnApi {
     if (res.status === 404 && engineMessage && !GENERIC_NOT_FOUND.test(engineMessage)) {
       chosen = { message: "not found", remedy: "zinnector status" };
     }
+    // ZDGROW-02: the anonymous trial's limits (3 a day per network, a bound on live trials) are
+    // not a rate-limit window, so "wait a minute" was wrong advice: a free account is the way on.
+    if (res.status === 429 && isTrialLimit(body.code)) {
+      chosen = {
+        message: "the free trial limit is reached",
+        // The launcher is `npx @zinn-digital/zinn` (d91c2434eca): under npx nothing stays on
+        // PATH, so the remedy is the npx command itself, never a bare `zinnector`/`zinn`.
+        // The engine's sentence (in the detail) carries the sign-up address.
+        remedy: "npx @zinn-digital/zinn login   (sign up free, then run the deploy again)",
+      };
+    }
 
     return new ApiError({
       status: res.status,
@@ -376,6 +390,11 @@ function safeJson(text: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** The engine's anonymous-trial refusals (``TRIAL_LIMIT``, ``TRIALS_FULL``), ZDGROW-02. */
+function isTrialLimit(code: string | undefined): boolean {
+  return code === "TRIAL_LIMIT" || code === "TRIALS_FULL";
 }
 
 function backoffMs(attempt: number): number {

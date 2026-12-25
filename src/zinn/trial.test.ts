@@ -121,6 +121,36 @@ describe("zinn deploy with no key (ZDGROW-02)", () => {
     );
   }, 20_000);
 
+  it("a used-up trial allowance says sign up, never 'wait a minute'", async () => {
+    const f = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "TRIAL_LIMIT",
+              message:
+                "This network has already started 3 free trial apps today. Sign up free at " +
+                "https://app.zinndigital.com/signup to keep deploying, or try again tomorrow.",
+            },
+          }),
+          { status: 429, headers: { "content-type": "application/json", "Retry-After": "0" } },
+        ),
+    );
+    vi.stubGlobal("fetch", f);
+    const dir = mkdtempSync(join(tmpdir(), "zinn-trial-"));
+    await expect(run(["deploy", dir])).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ZinnectorError &&
+        err.message.includes("free trial limit") &&
+        // Under npx nothing stays on PATH: the remedy is the launcher's own npx command.
+        String(err.remedy).startsWith("npx @zinn-digital/zinn login") &&
+        String(err.detail).includes("https://app.zinndigital.com/signup") &&
+        !String(err.detail).includes("retried with backoff"),
+    );
+    // Asked once: the allowance does not reopen in seconds, so there is no retry.
+    expect(f).toHaveBeenCalledTimes(1);
+  }, 30_000);
+
   it("--upload with no key says an account is needed, and calls nothing", async () => {
     const seen: Seen[] = [];
     stub(seen);

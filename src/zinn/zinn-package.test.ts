@@ -1,4 +1,5 @@
-// The thin `zinn` npm package (ZDGROW-02): `npx zinn deploy` must run THIS version's `zinn` binary.
+// The thin `@zinn-digital/zinn` npm package (ZDGROW-02; npm refuses the bare `zinn`):
+// `npx @zinn-digital/zinn deploy` must run THIS version's `zinn` binary.
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";

@@ -10,10 +10,10 @@ npm install -g zinnector
 Or with a package manager (both install the same npm release and follow every new one):
 
 ```bash
-brew install zinn-digital/tap/zinnector        # Homebrew, macOS and Linux
+brew install zinn-digital/tap/zinnector        # Homebrew, macOS and Linux: `zinnector` and `zinn`
 
 scoop bucket add zinn https://github.com/Zinn-Digital/scoop-bucket
-scoop install zinn/zinnector                   # Scoop, Windows
+scoop install zinn/zinnector                   # Scoop, Windows: `zinnector` and `zinn`
 ```
 
 Free and MIT-licensed. `zinnector new` and `zinnector dev` need no account at all.
@@ -1950,7 +1950,7 @@ zinnector apps previews on my-app
 
 ##### `zinnector apps previews off`
 
-Stop building previews (open ones stay until their pull request closes).
+Stop building previews and remove the open preview apps now.
 
 ```text
 zinnector apps previews off [options] <app>
@@ -1974,6 +1974,90 @@ zinnector apps previews off my-app
 
 ```text
 ✔ pull request previews off for my-app
+```
+
+#### `zinnector apps db`
+
+Managed databases for an app: list them, attach one as DATABASE_URL.
+
+```text
+zinnector apps db [options] [command]
+```
+
+**Example**
+
+```bash
+zinnector apps db
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+
+Managed databases  1
+──────────────────────
+name     engine          status      address
+orders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001
+```
+
+##### `zinnector apps db list`
+
+The account's managed databases (attach one with: zinnector apps db add).
+
+```text
+zinnector apps db list [options]
+```
+
+| option | what it does | default |
+|---|---|---|
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps db list
+```
+
+**What you see** — the same as `zinnector apps db`
+
+```text
+
+Managed databases  1
+──────────────────────
+name     engine          status      address
+orders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001
+```
+
+##### `zinnector apps db add`
+
+Attach a managed PostgreSQL database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up.
+
+```text
+zinnector apps db add [options] <app> [database]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `database` | no | the database, by name or id (default: your only PostgreSQL one) |
+
+| option | what it does | default |
+|---|---|---|
+| `--as <NAME>` | the secret's name in the app | `"DATABASE_URL"` |
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps db add my-app orders
+```
+
+**What you see** — PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ orders attached to my-app as DATABASE_URL (secret)
+  allowed from 46.225.45.69; the app restarts to pick it up
 ```
 
 #### `zinnector apps diagnose`
@@ -2974,7 +3058,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.10**, MIT-licensed, requiring
+currently **v0.1.11**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

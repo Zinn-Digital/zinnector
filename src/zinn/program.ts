@@ -91,7 +91,8 @@ function signedInApi(profile: string | undefined): ZinnApi | null {
  * moment the trial starts, before the build wait: Ctrl+C during the build must not lose it.
  */
 async function deployTrial(dir: string, upload: boolean | undefined): Promise<void> {
-  const signIn = "zinnector login   (then zinn deploy uploads folders and keeps the app)";
+  const signIn =
+    "npx @zinn-digital/zinn login   (then the deploy uploads folders and keeps the app)";
   if (upload) {
     throw new ZinnectorError({
       message: "uploading a folder needs an account",
@@ -200,7 +201,7 @@ async function createApp(
       throw new ZinnectorError({
         message: "say which organisation the new app belongs to",
         detail: "Your key reaches more than one organisation.",
-        remedy: "zinn deploy --org <org id>   (zinnector whoami lists yours)",
+        remedy: "zinn deploy --org <org id>   (npx @zinn-digital/zinn whoami lists yours)",
       });
     }
     throw err;
@@ -382,7 +383,7 @@ export function buildZinnProgram(): Command {
     .option("--app <id>", "link this directory to an app you already have, instead of a new one")
     .option(
       "--org <id>",
-      "organisation for a NEW app, when your key reaches more than one (zinnector whoami)",
+      "organisation for a NEW app, when your key reaches more than one (zinn whoami)",
     )
     .option("--upload", "upload the folder as it is on disk, even when it has a pushed git branch")
     .action(
