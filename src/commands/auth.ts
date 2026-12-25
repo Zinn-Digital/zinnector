@@ -108,7 +108,7 @@ export function keySignInLabel(
 }
 
 /** The organisation an API key belongs to; undefined when this key may not read that. */
-async function readKeyOrgId(api: ZinnApi): Promise<string | undefined> {
+export async function readKeyOrgId(api: ZinnApi): Promise<string | undefined> {
   return api
     .get<{ org_id?: string }>("/v1/api-keys/current")
     .then((k) => k.org_id)

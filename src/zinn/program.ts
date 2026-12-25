@@ -21,7 +21,7 @@ import { Command } from "commander";
 
 import { ZinnApi, sleep } from "../lib/api.js";
 import { listDatabases, pickDatabase } from "../commands/apps.js";
-import { registerAuth } from "../commands/auth.js";
+import { readKeyOrgId, registerAuth } from "../commands/auth.js";
 import { ApiError, ZinnectorError } from "../lib/errors.js";
 import { currentBranch, dirtyPaths, git, originUrl } from "../lib/git.js";
 import { heading, log, pc } from "../lib/ui.js";
@@ -192,18 +192,29 @@ async function createApp(
   api: ZinnApi,
   name: string,
   plan: string,
-  org: string | undefined,
+  asked: string | undefined,
 ): Promise<ContainerApp> {
+  // A key's reach includes the organisations under its own, so the platform will not pick one.
+  // The key itself belongs to exactly one: the app goes there unless `--org` says otherwise.
+  const org = asked ?? (api.isPerson ? undefined : await readKeyOrgId(api));
   const path = org ? `/v1/containers?org_id=${encodeURIComponent(org)}` : "/v1/containers";
   try {
     return await api.post<ContainerApp>(path, { name, plan });
   } catch (err) {
-    // A key that reaches several organisations cannot create without naming one, and the
+    // The key's own organisation was named and still refused: this key may not create apps.
+    if (!asked && org && err instanceof ApiError && err.status === 404) {
+      throw new ZinnectorError({
+        message: "this API key may not create apps in its own organisation",
+        detail: `The key belongs to ${org}.`,
+        remedy: "use a key that may manage deployments, or name another one with --org <org id>",
+      });
+    }
+    // Someone who reaches several organisations cannot create without naming one, and the
     // platform answers that with the same 404 as a wrong id: say what actually helps.
     if (!org && err instanceof ApiError && err.status === 404) {
       throw new ZinnectorError({
         message: "say which organisation the new app belongs to",
-        detail: "Your key reaches more than one organisation.",
+        detail: "Your sign-in reaches more than one organisation, or none that may create apps.",
         remedy: "zinn deploy --org <org id>   (npx @zinn-digital/zinn whoami lists yours)",
       });
     }
