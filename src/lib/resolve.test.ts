@@ -26,7 +26,7 @@ function pagedApi(total: number) {
   return { api: api as unknown as ZinnApi, calls };
 }
 
-describe("listAll — D25910", () => {
+describe("listAll", () => {
   it("follows the cursor past the first page, which page/page_size never did", async () => {
     const { api, calls } = pagedApi(PAGE_LIMIT * 2 + 7);
     const rows = await listAll<number>(api, "/v1/sites");
@@ -66,14 +66,14 @@ describe("listAll — D25910", () => {
   });
 });
 
-describe("domainName — D25911", () => {
+describe("domainName", () => {
   it("reads `fqdn`, which is what the engine sends", () => {
     expect(domainName({ id: "d", fqdn: "example.com" })).toBe("example.com");
     expect(domainName({ id: "d" })).toBe("");
   });
 });
 
-describe("withContext — D25914", () => {
+describe("withContext", () => {
   it("never lets the project description push the question past the engine's limit", () => {
     const q = "why is my deploy failing?";
     expect(withContext(q, "x".repeat(10_000)).length).toBeLessThanOrEqual(QUESTION_MAX);

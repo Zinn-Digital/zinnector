@@ -1,4 +1,4 @@
-// ── `zinn` — the Zinn® Deploy app CLI: pure helpers (ZDGROW-11, docs/254 §"zinn") ─────────────
+// ── `zinn` — the Zinn® Deploy app CLI: pure helpers ─────────────
 //
 // Everything here is free of I/O so it can be tested without a network or a git binary. The
 // commands in ./program.ts wire these to the public API (the `/v1/containers` paths).

@@ -7,7 +7,7 @@ import { resolveCredentials } from "./config.js";
 import { ZinnectorError } from "./errors.js";
 
 /**
- * The "not signed in" message is customer-facing copy that no other gate reads (D22515).
+ * The "not signed in" message is customer-facing copy that no other gate reads.
  *
  * ⛔⛔ It used to assert that a per-organisation API key is *the* way in, and tell the reader
  * to create one — which is impossible for an **invited collaborator**, who has no organisation

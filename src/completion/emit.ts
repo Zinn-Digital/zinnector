@@ -1,4 +1,4 @@
-// Writes the generated terminal completions (ZDQ-27) for both binaries. Run via `node completion.mjs`.
+// Writes the generated terminal completions for both binaries. Run via `node completion.mjs`.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";

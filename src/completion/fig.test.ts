@@ -1,4 +1,4 @@
-// ZDQ-27: the committed Fig / Amazon Q spec and Warp workflows must match the commander programs,
+// The committed Fig / Amazon Q spec and Warp workflows must match the commander programs,
 // or the copies we publish describe commands the CLI does not have. Regenerate: `node completion.mjs`.
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -9,7 +9,7 @@ import { figCommand, figSpecSource, warpWorkflows } from "./fig.js";
 
 const ROOT = resolve(__dirname, "../../../integrations/terminal-completions");
 
-describe("terminal completions (ZDQ-27)", () => {
+describe("terminal completions", () => {
   for (const p of programs()) {
     const name = p.name();
     it(`${name}: the committed Fig spec is the generated one`, () => {

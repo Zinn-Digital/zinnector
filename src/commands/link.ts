@@ -29,7 +29,7 @@ const CONNECTIONS_URL = "https://app.zinndigital.com/connections";
 /**
  * Which of the organisation's connected git accounts a repository on `host` deploys through.
  *
- * ⛔ W43-81: this used to send the remote's HOST as the provider — `github` for any github.com
+ * ⛔ This used to send the remote's HOST as the provider — `github` for any github.com
  * remote. But a GitHub repository can be connected two ways, and the one the owner ruled the
  * front door (2026-08-26) is the GitHub App install, stored as `github_app`. A customer who had
  * done exactly that was told "No github account is connected", because the token-based
@@ -130,7 +130,7 @@ export function registerLink(program: Command): void {
         );
         log.dim(`  written to ${loaded.path} — commit it so everyone deploys to the same slot`);
 
-        // ⛔ W43-81 (D25915): commander folds `--no-repo` into `repo: false` — there is no
+        // ⛔ Commander folds `--no-repo` into `repo: false` — there is no
         // `repo_` key. This read `opts.repo_ === false`, which is never true, so `--no-repo`
         // ("do not touch the platform") went on to PUT a repository connection from the git
         // remote. Measured on production: the PUT was sent and refused.

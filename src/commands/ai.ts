@@ -75,11 +75,11 @@ key is stored on this machine and nothing you ask leaves your organisation.
 
         const pageContext = opts.context ? describeProject() : undefined;
 
-        // ⛔ W43-81 (D25914): this created the conversation with `{}`. The engine requires
+        // ⛔ This created the conversation with `{}`. The engine requires
         // `org_id` from anybody who can act in more than one organisation — an agency owner, a
         // reseller, anyone invited to a second org — so for them `zinnector ai` failed on its first
         // request, every time, with "org_id is required". The site's own org answers it; with no
-        // site we ask rather than pick one of their organisations for them (§2.44).
+        // site we ask rather than pick one of their organisations for them.
         if (!orgId) orgId = await soleOrganisation(api);
         const conversation = await api.post<AssistantConversation>(
           "/v1/assistant/conversations",
@@ -87,7 +87,7 @@ key is stored on this machine and nothing you ask leaves your organisation.
         );
 
         const spin = spinner("thinking");
-        // ⛔ W43-81 (D25914): the project description went in `page_context`, which the engine
+        // ⛔ The project description went in `page_context`, which the engine
         // accepts only as a ROUTE PATH (`^/[A-Za-z0-9/_.:@%-]*$`, at most 120 characters) — so
         // every `zinnector ai` asked from a directory was refused with 422 before the model ran.
         // The route hint is the CLI's own; the working-copy shape rides in the question, bounded
@@ -115,7 +115,7 @@ key is stored on this machine and nothing you ask leaves your organisation.
         heading("Zinn Digital assistant");
         log.plain("");
         if (!text.trim()) {
-          // §2.44 — an empty answer is not a good answer, and must not be
+          // An empty answer is not a good answer, and must not be
           // rendered as one.
           log.warn("the assistant returned an empty answer");
           log.dim(`  conversation ${conversation.id}`);

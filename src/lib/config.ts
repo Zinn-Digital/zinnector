@@ -8,8 +8,7 @@ import { ZinnectorError } from "./errors.js";
  *
  * ⛔ The token is NEVER accepted as a command-line argument. Falco ships
  * `proc_cmdline` and a shell keeps history, so a secret in argv is a secret in
- * two logs the user does not control — this is the specific mistake that leaked
- * a Vault root token on this estate (CLAUDE.md §7b). `zinnector login` reads it
+ * two logs the user does not control. `zinnector login` reads it
  * from a prompt on a TTY or from stdin when piped, and it is written to a file
  * mode 0600.
  *
@@ -89,7 +88,7 @@ export function writeConfig(cfg: ConfigFile): void {
 
 export function saveProfile(name: string, profile: Profile, makeCurrent = false): void {
   const cfg = readConfig();
-  // ⛔ W43-81: signing a SECOND identity in (`login --profile ci`) used to make it current, so
+  // ⛔ Signing a SECOND identity in (`login --profile ci`) used to make it current, so
   // the next plain `zinnector sites` silently ran as that identity. It becomes current only when
   // the caller asked for the everyday sign-in (`makeCurrent`), when there is no usable current
   // profile, or when it IS the current one being replaced.
@@ -158,15 +157,15 @@ export function resolveCredentials(profileName?: string): Credentials {
     }
     throw new ZinnectorError({
       message: "you are not signed in",
-      // ⛔⛔ THIS SENTENCE USED TO ASSERT THAT AN API KEY IS *THE* MECHANISM (D22515), and it
+      // ⛔⛔ THIS SENTENCE USED TO ASSERT THAT AN API KEY IS *THE* MECHANISM, and it
       // was worst for the one person this CLI's per-site features exist for. An invited
       // collaborator has **no organisation** and cannot create an org API key, so it sent them
       // to a dashboard page they cannot use — while `loginAsPerson`, a full device flow built
       // for exactly that person, sat one line below as a bare `zinnector login`. `login`'s own
       // description has always put the browser first; this inverted it.
       //
-      // ⭐ It is a §2.24 docstring one layer further out: written from the author's intent and
-      // read by somebody with no source tree. It misled the lane that wrote the per-site
+      // ⭐ It is a docstring one layer further out: written from the author's intent and
+      // read by somebody with no source tree. It misled the person who wrote the per-site
       // access feature, WITH the source open — which is the strongest evidence available that
       // it would mislead a customer. Order is the whole fix: the thing most readers need is
       // first, and the key is named as the exception it is.

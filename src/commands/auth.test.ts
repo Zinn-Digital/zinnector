@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeAPipedKey, isCollaboratorOnly, flattenMe, keyOrgSummary } from "./auth.js";
+import {
+  looksLikeAPipedKey,
+  isCollaboratorOnly,
+  flattenMe,
+  keyOrgSummary,
+  keySignInLabel,
+} from "./auth.js";
 import { buildProgram, isBareInvocation } from "../program.js";
 
 /**
  * The two decisions `zinnector login` and `zinnector whoami` make before they touch a
  * network, as pure functions — because both of them were wrong in a way no test could see
- * until they were pulled out (D20905, D20906).
+ * until they were pulled out.
  */
 
 const fifo = { isFIFO: () => true, isFile: () => false };
@@ -18,7 +24,7 @@ describe("looksLikeAPipedKey", () => {
     expect(looksLikeAPipedKey({ isTTY: false }, file)).toBe(true); // zinnector login < key.txt
   });
 
-  it("is FALSE for every no-terminal case that is not a key — the D20906 defect", () => {
+  it("is FALSE for every no-terminal case that is not a key", () => {
     // ⛔ These are the cases `!process.stdin.isTTY` got wrong: a CI step, a cron job, an ssh
     // command, `stdin=DEVNULL`. Each was sent to the API-key path and refused, when the
     // device flow is the thing that works without a terminal.
@@ -35,7 +41,7 @@ describe("looksLikeAPipedKey", () => {
 });
 
 describe("flattenMe", () => {
-  it("reads the shape /v1/me actually returns, not a flat one (D20905)", () => {
+  it("reads the shape /v1/me actually returns, not a flat one", () => {
     const me = flattenMe({
       user: { id: "u1", email: "dev@example.com", name: "Dev", locale: "en" },
       memberships: [{ org_id: "o1", role: "site_collaborator" }],
@@ -111,5 +117,26 @@ describe("bare zinnector (winget validation launches it with no arguments)", () 
     expect(isBareInvocation(["node", "zinnector"])).toBe(true);
     expect(isBareInvocation(["node", "zinnector", "--help"])).toBe(false);
     expect(isBareInvocation(["node", "zinnector", "sites"])).toBe(false);
+  });
+});
+
+describe("keySignInLabel", () => {
+  it("names the key's own organisation", () => {
+    const rows = [
+      { id: "a", name: "Reseller" },
+      { id: "b", name: "Client" },
+    ];
+    expect(keySignInLabel("b", rows)).toBe("Client");
+  });
+
+  it("never says 0 organisations", () => {
+    expect(keySignInLabel("a", [])).toBe("a"); // may not list, but knows its own
+    expect(keySignInLabel("a", null)).toBe("a");
+    expect(keySignInLabel(undefined, [])).toBeUndefined();
+    expect(keySignInLabel(undefined, null)).toBeUndefined();
+  });
+
+  it("counts them when the key's own cannot be read", () => {
+    expect(keySignInLabel(undefined, [{ id: "a" }, { id: "b" }])).toBe("2 organisations in scope");
   });
 });

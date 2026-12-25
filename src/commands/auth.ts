@@ -42,7 +42,7 @@ export function flattenMe(raw: PrincipalResponse): Me {
  * Is there a key ON STDIN — as opposed to merely no terminal attached?
  *
  * ⛔⛔ **This was `!process.stdin.isTTY`, which is a different question that happens to give
- * the same answer in exactly one case** (D20906, found by walking `zinnector login` on
+ * the same answer in exactly one case** (found by walking `zinnector login` on
  * production). `echo "$KEY" | zinnector login` has no TTY and a key. A cron job, a CI step, an
  * `ssh host zinnector login`, and anything started with stdin on `/dev/null` have no TTY and no
  * key — and every one of them was sent down the API-key path and told *"no API key was
@@ -51,7 +51,7 @@ export function flattenMe(raw: PrincipalResponse): Me {
  *
  * ⭐ A pipe or a redirected file is somebody handing us bytes. A character device — a TTY, or
  * `/dev/null` — is not. That is the discriminator, and it is a pure function of the stat so a
- * test can drive both sides without a terminal (§2.24: watch it fail on the real case).
+ * test can drive both sides without a terminal (watch it fail on the real case).
  */
 export function looksLikeAPipedKey(
   stdin: { isTTY?: boolean | undefined },
@@ -95,9 +95,35 @@ export function keyOrgSummary(
 }
 
 /**
+ * What `login` prints and stores beside a key: its own organisation, as `whoami` shows it.
+ * A bare count said "0 organisations" for a key that works but may not list them; when
+ * neither can be read there is nothing to say.
+ */
+export function keySignInLabel(
+  ownOrgId: string | undefined,
+  rows: readonly { id?: string; name?: string }[] | null,
+): string | undefined {
+  if (!ownOrgId && !rows?.length) return undefined;
+  return keyOrgSummary(ownOrgId, rows).org_name;
+}
+
+/** The organisation an API key belongs to; undefined when this key may not read that. */
+async function readKeyOrgId(api: ZinnApi): Promise<string | undefined> {
+  return api
+    .get<{ org_id?: string }>("/v1/api-keys/current")
+    .then((k) => k.org_id)
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+        return undefined;
+      }
+      throw error;
+    });
+}
+
+/**
  * The profile a subcommand was asked for.
  *
- * ⛔⛔ W43-81: the ROOT program declares `--profile` too, and commander gives an option to the
+ * ⛔⛔ The ROOT program declares `--profile` too, and commander gives an option to the
  * root wherever it appears on the line — so `zinnector login --profile ci` set the ROOT's
  * value and `login` saw its own default, `"default"`. Measured on this machine: signing in a
  * second identity as `--profile devtool` silently OVERWROTE the existing default sign-in, and
@@ -177,7 +203,7 @@ Two ways in, and they mean different things:
         });
       }
       log.ok(`signed out of profile “${name}”`);
-      // ⛔ W43-81: this told EVERY profile "an API key still exists on the platform — revoke
+      // ⛔ This told EVERY profile "an API key still exists on the platform — revoke
       // it", including a person signed in through the browser, who has no key to revoke. A
       // person's session is ended at the identity provider; a key's lives on the dashboard.
       if (stored.kind === "oidc" && stored.refresh_token && stored.issuer && stored.client_id) {
@@ -211,7 +237,7 @@ Two ways in, and they mean different things:
 
       // ⛔⛔ `/v1/me` REFUSES AN API KEY — it answers for a PERSON. For a key the fall-back
       // is `/v1/orgs`, on `status === 403` alone: a 401 is a bad or revoked key and must keep
-      // reading as one, not be dressed up as a successful sign-in (W37-G, D17368).
+      // reading as one, not be dressed up as a successful sign-in.
       let me: Me;
       try {
         me = flattenMe(await api.get<PrincipalResponse>("/v1/me"));
@@ -227,22 +253,14 @@ Two ways in, and they mean different things:
         );
         // ⛔ The FIRST org is not "the key's org": `/v1/orgs` returns the whole subtree a
         // reseller can see. The key's OWN org comes from `/v1/api-keys/current`; only when
-        // that cannot be read do we say how many rather than choose (§2.44).
-        const ownOrgId = await api
-          .get<{ org_id?: string }>("/v1/api-keys/current")
-          .then((k) => k.org_id)
-          .catch((inner: unknown) => {
-            if (inner instanceof ApiError && (inner.status === 403 || inner.status === 404)) {
-              return undefined;
-            }
-            throw inner;
-          });
+        // that cannot be read do we say how many rather than choose.
+        const ownOrgId = await readKeyOrgId(api);
         me = keyOrgSummary(ownOrgId, rows);
       }
 
       const collaborator = isCollaboratorOnly(me.memberships ?? []);
       const sites = collaborator ? await listAllSites(api) : [];
-      // ⛔ W43-81 (D25918): this printed a person's memberships as a comma-joined run of bare
+      // ⛔ This printed a person's memberships as a comma-joined run of bare
       // UUIDs with no role — eight of them on the verify account — so "who am I and what can I
       // reach" was answered with nothing a person could read. Names come from `/v1/orgs`, which
       // a collaborator cannot list; its refusal falls back to the ids rather than failing whoami.
@@ -308,7 +326,7 @@ Two ways in, and they mean different things:
       if (collaborator) {
         log.plain("");
         if (sites.length === 0) {
-          // §2.44: an empty list here is ambiguous only in one direction — nothing has
+          // An empty list here is ambiguous only in one direction — nothing has
           // been shared, or every grant has lapsed. Both mean the same next step.
           log.warn("no sites are shared with you right now");
           log.dim(
@@ -323,7 +341,7 @@ Two ways in, and they mean different things:
 
       if (opts.scopes) {
         log.plain("");
-        // ⛔ W43-81 (D25918): this read `me.permissions`, a field nothing ever filled — `/v1/me`
+        // ⛔ This read `me.permissions`, a field nothing ever filled — `/v1/me`
         // has no such field and a key never reaches `/v1/me` — so `--scopes` printed "reported no
         // permissions" for every credential, including an owner's. A PERSON's access is their
         // role in each organisation; a KEY's is its scope list.
@@ -377,7 +395,7 @@ async function readKeyScopes(api: ZinnApi): Promise<string[] | null | undefined>
   try {
     const keys = await listAll<{ prefix?: string; scopes?: string[] }>(api, "/v1/api-keys");
     // A key is `zdk_<mode>_<prefix>_<secret>`; the engine's `prefix` is the third segment, not
-    // the start of the string (measured: `zdk_live_f8784afe11097472_…`).
+    // the start of the string (measured: `zdk_live_<prefix>_…`).
     const mine = keys.find((k) => k.prefix && token.split("_")[2] === k.prefix);
     return mine ? (mine.scopes ?? []) : undefined;
   } catch (error) {
@@ -405,16 +423,16 @@ async function loginWithApiKey(opts: {
   // ⛔ Verify BEFORE writing. Storing an unverified token means the failure surfaces on
   // some unrelated command later, with no reason to connect it back to this moment.
   const api = new ZinnApi({ token, api: opts.api, source: "profile", profile: opts.profile });
-  // ⛔ W43-81: a 403 here is a key that AUTHENTICATED and may not list organisations — a CI
+  // ⛔ A 403 here is a key that AUTHENTICATED and may not list organisations — a CI
   // key scoped to `sites.view` is exactly that, and was refused sign-in outright ("your API key
   // does not carry the permission"). Only a 401 says the key itself is wrong.
   const rows = await listAll<{ id?: string; name?: string }>(api, "/v1/orgs").catch(
     (error: unknown) => {
-      if (error instanceof ApiError && error.status === 403) return [];
+      if (error instanceof ApiError && error.status === 403) return null;
       throw error;
     },
   );
-  const label = rows.length === 1 ? rows[0]?.name : `${rows.length} organisations`;
+  const label = keySignInLabel(await readKeyOrgId(api), rows);
 
   saveProfile(
     opts.profile,
@@ -422,7 +440,7 @@ async function loginWithApiKey(opts: {
       kind: "api_key",
       token,
       api: opts.api,
-      org_id: rows.length === 1 ? rows[0]?.id : undefined,
+      org_id: rows?.length === 1 ? rows[0]?.id : undefined,
       label,
     },
     opts.makeCurrent ?? false,

@@ -116,7 +116,7 @@ describe("planArchive", () => {
     expect(withConfig?.take).toContain("www/wp-config.php");
   });
 
-  // ── the database (W43-95) ─────────────────────────────────────────────────
+  // ── the database ─────────────────────────────────────────────────
   //
   // ⛔ The test that used to sit here asserted the OPPOSITE — *"the database dump is never
   // taken, whatever the flags"* — and it was correct about the code and wrong about the
@@ -257,7 +257,7 @@ describe("pickBackup", () => {
   });
 });
 
-// ── W43-95: the older archive is a FALLBACK, not a dead end ──────────────────
+// ── The older archive is a FALLBACK, not a dead end ──────────────────
 //
 // ⛔⛔ Measured on production by walking the product as the person it is for: a site shared
 // with a developer had FIVE restorable backups, the newest 36.1 hours old against

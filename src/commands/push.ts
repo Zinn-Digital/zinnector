@@ -72,7 +72,7 @@ export function registerPush(program: Command): void {
             );
             log.plain("");
 
-            // ⚖️ Warn and allow. The owner's instruction was explicit: pre-flight
+            // ⚖️ Warn and allow, on purpose: pre-flight
             // warns before a push and the developer can override and push
             // anyway. A tool that refuses gets uninstalled.
             if (!opts.force) {
@@ -331,7 +331,7 @@ export async function watchDeploy(
   ]);
 
   // A deploy that succeeded on a DIFFERENT commit than the one just pushed is
-  // a success the user must not read as "my change is live" (§2.54 — the same
+  // a success the user must not read as "my change is live" (the same
   // measurement, a different noun).
   if (
     expectedCommit &&

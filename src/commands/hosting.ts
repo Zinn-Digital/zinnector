@@ -45,7 +45,7 @@ export function registerHosting(program: Command): void {
         const api = ZinnApi.fromEnv(program.opts()["profile"]);
 
         if (opts.list && !opts.site) {
-          // ⛔ W43-81 (D25912): the catalogue is `{data: [...]}` with `is_default`; this read
+          // ⛔ The catalogue is `{data: [...]}` with `is_default`; this read
           // `results` and `default`, so `zinnector php --list` printed "PHP versions · 0" on a
           // platform offering seven. `listAll` reads the engine's envelope.
           const items = await listAll<PhpVersionCatalogEntry>(api, "/v1/catalog/php-versions");
@@ -106,7 +106,7 @@ export function registerHosting(program: Command): void {
           version,
         });
         spin.succeed(`php ${after.version}`);
-        // ⛔ W43-81: `applied` exists on this PUT response only — the GET never carries it —
+        // ⛔ `applied` exists on this PUT response only — the GET never carries it —
         // so this is the one moment the CLI can say whether the machine was told. It used to
         // say so only for `false`, and then pointed at `php --site`, which cannot show it.
         if (after.applied === true) {
@@ -229,7 +229,7 @@ export function registerHosting(program: Command): void {
               remedy: "zinnector push",
             });
           }
-          // ⛔⛔ W43-54 (D25033): this read `built.log ?? built.content` off an endpoint that
+          // ⛔⛔ This read `built.log ?? built.content` off an endpoint that
           // returns `{lines, complete, total}`, so every build log printed as "the provider
           // returned an empty build log" — a claim about the customer's build that was never
           // true. And a site not built by a provider (every fleet site) answers 422 there,
@@ -270,7 +270,7 @@ export function registerHosting(program: Command): void {
 
         // ⛔ `unreadable` and "empty" are different answers and the API keeps
         // them apart, so this must too: an empty string with unreadable=true is
-        // "we could not look", not "your site had no traffic" (§2.44).
+        // "we could not look", not "your site had no traffic".
         if (logs.unreadable) {
           heading(`Logs — ${site.primary_domain || site.name}`);
           log.plain("");
@@ -283,7 +283,7 @@ export function registerHosting(program: Command): void {
 
         const wantAccess = opts.access || !opts.error;
         const wantError = opts.error || !opts.access;
-        // Per stream since W43-54: on our own fleet the two logs are different files, and one
+        // Per stream: on our own fleet the two logs are different files, and one
         // can be readable while the other is not. An older API omits the fields — read as true.
         const show = (
           title: string,
@@ -342,7 +342,7 @@ command added upstream works here the same day.
         const api = ZinnApi.fromEnv(program.opts()["profile"]);
 
         if (opts.commands) {
-          // ⛔ W43-81 (D25912): `wp <command...>` made the argument REQUIRED, so `wp --commands`
+          // ⛔ `wp <command...>` made the argument REQUIRED, so `wp --commands`
           // refused before reaching this branch ("missing required argument 'command'"); and the
           // list is `{data: [...]}`, which this read as `results` — 0 commands when both were fixed.
           const list = await listAll<string>(api, "/v1/wordpress/cli-commands");
@@ -425,7 +425,7 @@ command added upstream works here the same day.
           backups.slice(0, 20).map((b) => [
             statusChip(b.status ?? ""),
             orDash(b.created_at),
-            // W43-81 (D25912): the engine reports `size_bytes`; `size_mb` never existed.
+            // The engine reports `size_bytes`; `size_mb` never existed.
             bytes(b.size_bytes ?? null),
             pc.dim(b.id),
           ]),

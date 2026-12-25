@@ -11,7 +11,7 @@ import {
 import { ZinnectorError } from "../lib/errors.js";
 
 const app = (over: Partial<ContainerApp> = {}): ContainerApp => ({
-  id: "01a29386-26a7-707f-b8fd-75daae8f2c53",
+  id: "01a00023-0000-7000-8000-000000000023",
   name: "My App",
   slug: "my-app-dc04af",
   status: "running",
@@ -105,7 +105,7 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
     expect(buildDone("building")).toBe(false);
   });
 
-  it("names the organisation on the list call (an unnamed multi-org key reads [] — docs/1481 §6.7c)", async () => {
+  it("names the organisation on the list call (an unnamed multi-org key reads [])", async () => {
     const calls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -113,7 +113,7 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
         const u = String(url);
         calls.push(u);
         const body = u.includes("/v1/api-keys/current")
-          ? { org_id: "01a214ed-58e4-7463-9f62-d8fe307aa9ed" }
+          ? { org_id: "01a00022-0000-7000-8000-000000000022" }
           : { results: [app()], plans: [] };
         return new Response(JSON.stringify(body), {
           status: 200,
@@ -132,7 +132,7 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
     const list = calls.find((u) => /\/v1\/containers\?/.test(u));
     expect(list).toBeDefined();
     expect(new URL(list ?? "").searchParams.get("org_id")).toBe(
-      "01a214ed-58e4-7463-9f62-d8fe307aa9ed",
+      "01a00022-0000-7000-8000-000000000022",
     );
   });
 });

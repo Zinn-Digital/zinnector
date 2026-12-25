@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { OPERATIONS } from "./operations.js";
 
-// P4-171: the CLI called GET /v1/sites/{id}/hosting for weeks after the spec removed it, inside
+// The CLI called GET /v1/sites/{id}/hosting for weeks after the spec removed it, inside
 // Promise.allSettled, so the facet silently vanished. Every `/v1/...` path literal in cli/src must
 // match a path of a spec operation (OPERATIONS is generated from openapi.yaml and checked fresh).
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the thin `@zinn-digital/zinn` npm package (ZDGROW-02) and prints the path of its tarball.
+// Builds the thin `@zinn-digital/zinn` npm package and prints the path of its tarball.
 //
 //   node scripts/zinn-package.mjs <out-dir>            write the package and `npm pack` it
 //   node scripts/zinn-package.mjs <out-dir> --no-pack  write it only, print the directory (tests:

@@ -2,7 +2,7 @@
 /**
  * Mutation audit for the Zinnector CLI.
  *
- * CLAUDE.md §5 makes this mandatory rather than optional: green tests prove a
+ * This is mandatory rather than optional: green tests prove a
  * line RAN, only a killed mutant proves an assertion DEPENDS on it. Every
  * mutant below is a plausible edit — the kind a future change might make by
  * accident — aimed at the logic pre-flight actually turns on.
@@ -20,7 +20,7 @@
  *      makes every later verdict a false KILLED, and the audit would report
  *      perfect results while testing nothing.
  *   4. It leaves a WITNESS on disk for as long as a mutant is applied, and
- *      refuses to start while it finds one (D20907). A `finally` does not run
+ *      refuses to start while it finds one. A `finally` does not run
  *      when a signal arrives while the process is blocked in `spawnSync`, and
  *      what it leaves behind is by construction the most dangerous residue a
  *      tool can leave: a PLAUSIBLE edit — these mutants are written to look like
@@ -39,7 +39,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** @type {{name: string, file: string, find: string, replace: string}[]} */
 const MUTANTS = [
-  // ── W40-DEVTOOL: device sign-in and pull planning ────────────────────────────
+  // ── Device sign-in and pull planning ────────────────────────────
   {
     name: "pollForToken keeps polling on access_denied",
     file: "src/lib/oidc.ts",
@@ -247,13 +247,13 @@ const MUTANTS = [
     replace: `    if (entry.version.startsWith(\`v\${major + 1}.\`)) return entry.version;`,
   },
   {
-    name: "docs table: the escape character itself left unescaped (CodeQL's finding, D20887)",
+    name: "docs table: the escape character itself left unescaped (CodeQL's finding)",
     file: "scripts/command-reference.mjs",
     // ⛔⛔ `String(s).` is load-bearing, not decoration. This entry read
     // `    .replace(…)` — a four-space-indented continuation line — from the day it was
     // written, and `cell` has ALWAYS been one line, so the mutant NEVER applied. It was
     // written from the shape its author pictured rather than from the file, which is
-    // §2.24's third expression of one intention: the mutant, the code and the comment
+    // how one intention gets written three times: the mutant, the code and the comment
     // all agreed with each other and none of them with the source.
     find: `String(s).replace(/\\\\/g, "\\\\\\\\")`,
     replace: `String(s).replace(/\\\\/g, "\\\\")`,
@@ -330,7 +330,7 @@ function recoverFromWitness() {
   }
   writeFileSync(path, held.original);
   console.error(
-    `\n⛔ A PREVIOUS RUN WAS INTERRUPTED WITH A MUTANT APPLIED (D20907).\n` +
+    `\n⛔ A PREVIOUS RUN WAS INTERRUPTED WITH A MUTANT APPLIED.\n` +
       `   file:   ${held.file}\n   mutant: ${held.mutant}\n   started: ${held.startedAt}\n` +
       `   It has been restored from the witness. Re-run when you have confirmed the tree.\n`,
   );
@@ -355,7 +355,7 @@ const problems = [];
  * ⛔⛤ **The first demonstration of this fix pointed a hand-written witness at
  * `src/lib/pullplan.ts` and truncated it to one line**, on a branch where that file was
  * still untracked, so `git checkout --` could not put it back. The repair for "an
- * interrupted audit clobbers a real file" clobbered a real file (§2.24 — the repair is
+ * interrupted audit clobbers a real file" clobbered a real file (the repair is
  * drawn from the same well as the defect, committed while thinking about nothing else).
  * A control that can only be demonstrated destructively will be demonstrated destructively.
  */

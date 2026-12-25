@@ -24,11 +24,11 @@ export const PAGE_LIMIT = 200;
 /**
  * Every row of a cursor-paginated collection, following `page.next_cursor` to the end.
  *
- * ⛔⛔ W43-81 (D25910): this used to send `page` / `page_size` and stop when a batch came back
+ * ⛔⛔ This used to send `page` / `page_size` and stop when a batch came back
  * shorter than 100. The engine reads NEITHER — its collections take `cursor` and `limit`
  * (default 50) — so every read returned the first 50 rows, `50 < 100` ended the loop, and an
  * account with 51 sites was told site #51 did not exist. The comment above the old loop said it
- * "followed pagination", which is exactly why nobody looked (§2.24). The stop condition is now
+ * "followed pagination", which is exactly why nobody looked. The stop condition is now
  * the server's own `has_more`, never a length comparison against a size the server may clamp.
  */
 export async function listAll<T>(

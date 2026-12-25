@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JOB_OPERATION } from "./bulk.js";
 
 /**
- * P3-149: `zinnector bulk` runs a durable bulk job, so each old verb must name a real
+ * `zinnector bulk` runs a durable bulk job, so each old verb must name a real
  * `BulkOperation`. `block_ip` is the one the retired in-request picker used to run.
  */
 describe("zinnector bulk verb mapping", () => {

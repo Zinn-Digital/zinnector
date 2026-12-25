@@ -3,7 +3,7 @@ import { ZinnectorError } from "./errors.js";
 
 /**
  * Every operation in `openapi/openapi.yaml`, emitted by `scripts/cli-genoperations.py`.
- * Never edit the JSON; regenerate it (CLAUDE.md §2.5, §2.32).
+ * Never edit the JSON; regenerate it.
  */
 export interface Operation {
   id: string;

@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { buildProgram } from "../program.js";
 import { uploadHeaders } from "../lib/upload.js";
 
-const APP = "01a29386-26a7-707f-b8fd-75daae8f2c53";
+const APP = "01a00023-0000-7000-8000-000000000023";
 const UPLOAD = "4f7c1a52-0c3e-4f57-9a43-2f6a2b0e9d11";
 
 interface Seen {
@@ -36,7 +36,7 @@ function stub(seen: Seen[]): void {
         });
       if (u.startsWith("https://store.example/")) return new Response("", { status: 200 });
       if (u.includes("/v1/api-keys/current"))
-        return json({ org_id: "01a214ed-58e4-7463-9f62-d8fe307aa9ed" });
+        return json({ org_id: "01a00022-0000-7000-8000-000000000022" });
       if (u.includes("/uploads"))
         return json(
           {

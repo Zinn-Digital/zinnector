@@ -4,9 +4,8 @@ import { gzipSync } from "node:zlib";
 import { git } from "./git.js";
 
 /**
- * Pack a local folder for `zinnector apps deploy .` (owner idea 1, 2026-12-23): a `.tar.gz` the
- * engine's build unpacks into its source folder (docs/254 §apps, engine
- * `containers/source_upload.py`).
+ * Pack a local folder for `zinnector apps deploy .`: a `.tar.gz` the
+ * engine's build unpacks into its source folder.
  *
  * What goes in: in a git working copy, exactly what git would commit (`git ls-files` tracked +
  * untracked-not-ignored, so `.gitignore` is honoured); elsewhere every file under the folder

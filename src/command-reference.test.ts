@@ -16,7 +16,7 @@ import {
 /**
  * The docs cannot omit a command, and cannot drift from `--help`.
  *
- * ⚖️ Owner, 2026-09-06: the reference must show *"the full list of things like --help
+ * The requirement: the reference must show *"the full list of things like --help
  * does"* on every surface, generated from the CLI *"so it cannot drift from --help"*, with
  * *"a check that fails if a command exists that the docs do not list"*. This file is that
  * check. It walks the same `Command` tree `--help` prints from and compares it with every
@@ -47,10 +47,10 @@ const rendered = renderAll(program, examples);
 const every = flatten(live.commands);
 
 describe("cell — a markdown table cell cannot be broken by its own content", () => {
-  // ⛔ CodeQL caught this on the first CI run of this lane (js/incomplete-sanitization,
-  // D20887): the escape character itself was not escaped. It is not a hypothetical on a
+  // ⛔ CodeQL caught this on its first CI run (js/incomplete-sanitization):
+  // the escape character itself was not escaped. It is not a hypothetical on a
   // page that documents a CLI — a Windows path in a description is the input that breaks it,
-  // and this lane exists because of Windows.
+  // and this check exists because of Windows.
   it("escapes the backslash BEFORE the pipe, so neither can eat the delimiter", () => {
     expect(cell("a|b")).toBe("a\\|b");
     expect(cell("C:\\Users\\Neil Lock\\")).toBe("C:\\\\Users\\\\Neil Lock\\\\");
@@ -87,7 +87,7 @@ describe("the public reference lists only what the published version has", () =>
 });
 
 describe("the command reference is generated from the CLI itself", () => {
-  it("walks a real population of commands (§2.44 — an empty walk passes everything)", () => {
+  it("walks a real population of commands (an empty walk passes everything)", () => {
     expect(every.length).toBeGreaterThanOrEqual(28);
     expect(every.map((c) => c.name)).toContain("dns add");
     expect(every.map((c) => c.name)).toContain("dev");
@@ -99,11 +99,11 @@ describe("the command reference is generated from the CLI itself", () => {
   });
 
   it("every argument is described, so --help and the reference explain what to type", () => {
-    // ⛔ W43-81: all 37 argument rows in the published reference read "| `site` | no |  |" —
+    // ⛔ All 37 argument rows in the published reference read "| `site` | no |  |" —
     // an empty "what it is" column — and `--help` printed no Arguments section at all,
     // because every argument was declared inline in `.command("dns add <domain> <type>
     // <name> <value>")`, which carries no description. `<name>` and `<value>` on a DNS
-    // record are exactly the pair a person cannot guess. §2.44: the population is asserted
+    // record are exactly the pair a person cannot guess. The population is asserted
     // first, so a walk that finds no arguments cannot pass this by finding nothing.
     const args = every.flatMap((c) => c.arguments.map((a) => ({ command: c.name, ...a })));
     expect(args.length).toBeGreaterThanOrEqual(30);
@@ -114,7 +114,7 @@ describe("the command reference is generated from the CLI itself", () => {
   });
 
   it("no example note repeats its own capture sentence", () => {
-    // ⛔ W43-81: the script that substituted hostnames into the captured 0.1.5 output
+    // ⛔ The script that substituted hostnames into the captured 0.1.5 output
     // re-prefixed notes that already had the prefix, so 21 of them shipped as
     // "…links substituted. 1.5 against production on 2026-09-14; …links substituted." —
     // valid JSON, rendered straight onto the KB page a customer reads.

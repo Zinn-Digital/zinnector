@@ -2,7 +2,7 @@
  * Every failure a user can see goes through here.
  *
  * The repository rule is that an error says what went wrong AND how to fix it
- * (CLAUDE.md §6, "Errors"). A CLI is where that matters most: there is no
+ * ("Errors"). A CLI is where that matters most: there is no
  * support article next to the message, no tooltip, and nobody to ask. So a
  * `ZinnectorError` carries three things — what happened, why, and the next
  * command to type — and the renderer refuses to print one without a remedy.

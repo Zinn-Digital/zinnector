@@ -8,7 +8,7 @@ import { data, heading, log, pc, spinner, table } from "../lib/ui.js";
 /**
  * `zinnector bulk` — one operation across many sites, as a durable bulk job.
  *
- * P3-149: this used to call `POST /v1/sites/bulk-vendor-operation`, which ran inside the
+ * This used to call `POST /v1/sites/bulk-vendor-operation`, which ran inside the
  * request with no preview, no confirmation and no job record (now deprecated). It runs
  * `POST /v1/bulk-jobs/preview` then `POST /v1/bulk-jobs`: the engine answers per site what
  * would happen, demands the typed phrase where the operation needs one, and keeps a report
@@ -94,7 +94,7 @@ Runs as a durable bulk job: you see a per-site preview first, and the report sta
         }
 
         if (selected.length === 0) {
-          // §2.44 — an empty selection is not a successful no-op. Say so, and
+          // An empty selection is not a successful no-op. Say so, and
           // exit non-zero so a pipeline does not read this as "done".
           log.plain("");
           log.warn("that selection matched no sites — nothing was run");

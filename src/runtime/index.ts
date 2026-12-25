@@ -1,7 +1,7 @@
 /**
  * The local runtime seam.
  *
- * CLAUDE.md §2.6 forbids calling a vendor from business logic, and this is the
+ * Business logic here never calls a vendor directly, and this is the
  * customer-facing half of that rule: `zinnector dev` must not be "the
  * WordPress Playground command with our name on it". Two implementations exist
  * and both are real —

@@ -197,7 +197,7 @@ You built on PHP 8.3. The slot runs 7.4. Nothing tells you until the site is whi
 ```text
 $ zinnector check
 
-Pre-flight — example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
+Pre-flight — example.com  ·  01a00020-0000-7000-8000-000000000020
 ──────────────────────────────────────────────────────────────────
 
   local   php 8.3   1,284 files, 12.4 MB
@@ -659,7 +659,7 @@ zinnector share example.com dev@agency.test --role editor --reason "rebuild the 
 **What you see** — the exact shape the command prints; your domains, ids and dates will differ
 
 ```text
-Shared example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
+Shared example.com  ·  01a00020-0000-7000-8000-000000000020
 ────────────────────────────────────────────────────────────
 
 ✔ invited dev@agency.test as editor
@@ -804,7 +804,7 @@ zinnector invitations accept [options] <id>
 **Example**
 
 ```bash
-zinnector invitations accept 01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77
+zinnector invitations accept 01a00021-0000-7000-8000-000000000021
 ```
 
 **What you see** — the exact shape the command prints; your domains, ids and dates will differ
@@ -842,7 +842,7 @@ zinnector link example.com --repo acme/example-site --branch main
 **What you see**
 
 ```text
-✔ this project deploys to example.com (01a03f39-730a-7dc4-84b0-5d4f7582dd04)
+✔ this project deploys to example.com (01a00020-0000-7000-8000-000000000020)
   written to zinnector.json — commit it so everyone deploys to the same slot
 ✔ the platform will deploy acme/example-site (main)
 → next: zinnector check
@@ -883,7 +883,7 @@ zinnector pull
 **What you see**
 
 ```text
-Pull example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
+Pull example.com  ·  01a00020-0000-7000-8000-000000000020
 ─────────────────────────────────────────────────────────────
 
 ● via git — the site syncs to its own repository and this is a clone of it
@@ -1223,7 +1223,7 @@ zinnector push
 **What you see**
 
 ```text
-Deploy to example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04
+Deploy to example.com  ·  01a00020-0000-7000-8000-000000000020
 ───────────────────────────────────────────────────────────────
 
 ✔ pre-flight: 8 passed  ·  0 to look at  ·  2 could not be checked
@@ -1347,7 +1347,7 @@ zinnector apps list [options]
 **Example**
 
 ```bash
-zinnector apps list --org 01a214ed-58e4-7463-9f62-d8fe307aa9ed
+zinnector apps list --org 01a00022-0000-7000-8000-000000000022
 ```
 
 **What you see** — --org names a client sub-account when the key reaches several
@@ -1391,7 +1391,7 @@ zinnector apps create my-app --port 8080
 **What you see** — captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)
 
 ```text
-✔ created my-app (ctr_free) · 01a2a477-bed3-76c7-954a-a7e10495d583
+✔ created my-app (ctr_free) · 01a00024-0000-7000-8000-000000000024
 → next: zinnector apps deploy my-app --git https://github.com/you/repo
 ```
 
@@ -1422,7 +1422,7 @@ zinnector apps status my-app
 
 ```text
 
-my-app  ·  01a2a477-bed3-76c7-954a-a7e10495d583
+my-app  ·  01a00024-0000-7000-8000-000000000024
 ───────────────────────────────────────────────
 status        running
 address       https://my-app-2c1edd.zinndeploy.app
@@ -2057,7 +2057,7 @@ zinnector apps db add my-app orders
 
 ```text
 ✔ orders attached to my-app as DATABASE_URL (secret)
-  allowed from 46.225.45.69; the app restarts to pick it up
+  allowed from 203.0.113.25; the app restarts to pick it up
 ```
 
 #### `zinnector apps diagnose`
@@ -2983,7 +2983,7 @@ told. It holds no secret.
 ```json
 {
   "name": "my-site",
-  "site": "01a03f39-730a-7dc4-84b0-5d4f7582dd04",
+  "site": "01a00020-0000-7000-8000-000000000020",
   "php": "8.3",
   "wordpress": "latest",
   "runtime": "playground",
@@ -3058,7 +3058,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.12**, MIT-licensed, requiring
+currently **v0.1.13**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

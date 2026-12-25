@@ -1,10 +1,10 @@
-// ── `zinn` — the Zinn® Deploy app CLI (ZDGROW-11, docs/254 §"zinn") ───────────────────────────
+// ── `zinn` — the Zinn® Deploy app CLI ───────────────────────────
 //
 // A second binary in the `zinnector` package: the same sign-in, profiles and API client, aimed at
 // container apps instead of WordPress sites.
 //
 //   zinn deploy [dir]   build the directory's pushed git branch and release it
-//                       (signed out: a 24-hour trial with a claim link, ZDGROW-02)
+//                       (signed out: a 24-hour trial with a claim link)
 //   zinn dev [dir]      run it locally with the live app's environment
 //                       (--db: and its managed database, opened to this computer)
 //
@@ -87,7 +87,7 @@ function signedInApi(profile: string | undefined): ZinnApi | null {
 }
 
 /**
- * `zinn deploy` with nobody signed in (ZDGROW-02): `POST /v1/public/deploy/trial` builds the
+ * `zinn deploy` with nobody signed in: `POST /v1/public/deploy/trial` builds the
  * pushed public repository for 24 hours, then this prints the live address and the claim link.
  *
  * ⛔ The claim token is shown once (the engine keeps only its hash), so the link is printed the
@@ -222,7 +222,7 @@ async function deploy(
     return;
   }
   const api = signedIn;
-  // Owner idea 1 (2026-12-23): no pushed git needed. A folder with no public origin, uncommitted
+  // No pushed git needed. A folder with no public origin, uncommitted
   // or unpushed work is uploaded as it is on disk instead of refused; `--upload` always uploads.
   let src: { url: string; ref: string } | null = null;
   let why = "";

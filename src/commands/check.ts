@@ -9,7 +9,7 @@ import { data, heading, log, pc, sym, wrap } from "../lib/ui.js";
 /**
  * `zinnector check` — the pre-flight.
  *
- * ⚖️ Asked for by name by the owner: warn a developer that they built on one
+ * Warn a developer that they built on one
  * PHP version and are about to deploy to another, and let them push anyway.
  *
  * The exit code is the contract for CI:
@@ -85,7 +85,7 @@ export function renderSummary(result: PreflightResult, opts: { all: boolean }): 
   const parts = [
     `${summary.passed} passed`,
     summary.problems.length > 0 ? pc.yellow(`${summary.problems.length} to look at`) : null,
-    // §2.44 — the count of things that could NOT be checked is always shown,
+    // The count of things that could NOT be checked is always shown,
     // because a report that hides it reads as a clean bill of health.
     summary.unknown > 0 ? pc.dim(`${summary.unknown} could not be checked`) : null,
   ].filter(Boolean);

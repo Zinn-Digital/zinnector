@@ -16,11 +16,11 @@ import { join } from "node:path";
 //
 // esbuild rather than a higher-level bundler on purpose: it has no dependency
 // tree of its own, which keeps this package out of the way of the workspace's
-// supply-chain policy (pnpm-workspace.yaml, CLAUDE.md §2.2).
+// supply-chain policy (pnpm-workspace.yaml).
 // `--outdir=<dir>` builds elsewhere, so the packed-file test never touches dist/.
 const outdir = process.argv.find((a) => a.startsWith("--outdir="))?.slice(9) ?? "dist";
 const options = {
-  // Two binaries, one package: `zinnector` (WordPress) and `zinn` (Zinn Deploy apps, ZDGROW-11).
+  // Two binaries, one package: `zinnector` (WordPress) and `zinn` (Zinn Deploy apps).
   entryPoints: { index: "src/index.ts", zinn: "src/zinn.ts" },
   outdir,
   bundle: true,

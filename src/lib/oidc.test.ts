@@ -72,7 +72,7 @@ describe("pollForToken", () => {
     }
   });
 
-  it("backs off by five seconds on slow_down, as RFC 8628 §3.5 requires", async () => {
+  it("backs off by five seconds on slow_down, as RFC 8628 section 3.5 requires", async () => {
     const { fetchImpl } = scripted([
       json(400, { error: "slow_down" }),
       json(200, { access_token: "at" }),

@@ -7,8 +7,7 @@ import { ZinnectorError } from "./errors.js";
  *
  * ⛔ `secret()` is the only way a credential enters this program. It never
  * reads `process.argv`, because a secret in argv is a secret in the shell's
- * history and in every process listing on the box — the specific mistake that
- * leaked a Vault root token on this estate (CLAUDE.md §7b). When stdin is a
+ * history and in every process listing on the box. When stdin is a
  * pipe it reads the pipe instead, so CI can do `echo "$KEY" | zinnector login`
  * without the key ever appearing on a command line either.
  */

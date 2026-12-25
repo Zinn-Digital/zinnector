@@ -55,7 +55,7 @@ export interface TokenSet {
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** PKCE: a random verifier and its S256 challenge, both base64url (RFC 7636 §4). */
+/** PKCE: a random verifier and its S256 challenge, both base64url (RFC 7636 section 4). */
 export function pkce(random: (n: number) => Buffer = randomBytes): {
   verifier: string;
   challenge: string;
@@ -171,7 +171,7 @@ export async function startDeviceFlow(opts: {
 /**
  * Poll the token endpoint until the person has signed in, or the code has expired.
  *
- * The three non-terminal answers RFC 8628 §3.5 defines are honoured exactly: `authorization_pending`
+ * The three non-terminal answers RFC 8628 section 3.5 defines are honoured exactly: `authorization_pending`
  * keeps polling, `slow_down` adds five seconds to the interval (and keeps polling), and
  * anything else — `expired_token`, `access_denied`, a network error the caller did not
  * absorb — stops with the provider's own sentence.

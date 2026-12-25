@@ -60,7 +60,7 @@ export class PlaygroundRuntime implements Runtime {
    * ⚠️ **Scoped to what this repository knows.** The claim made is about OUR code — the
    * database import is implemented in the Docker runtime's WP-CLI container and nowhere
    * else — and not about what WordPress Playground could be made to do. A sentence
-   * asserting a vendor's capability is a sentence nobody here re-measures (§2.2).
+   * asserting a vendor's capability is a sentence nobody here re-measures.
    */
   private sayTheDumpIsNotImported(dir: string): void {
     if (!existsSync(join(dir, "database.sql"))) return;
@@ -121,7 +121,7 @@ export class PlaygroundRuntime implements Runtime {
     // ⛔ A previous install that died half way — a killed terminal, a failed native
     // build, an EPERM on Windows while npm was cleaning up — leaves a node_modules that
     // looks like a runtime and is not. npm does not repair a broken tree in place, so
-    // start it from nothing (§2.44: "the directory exists" is not "the runtime works").
+    // start it from nothing ("the directory exists" is not "the runtime works").
     rmSync(join(ROOT, "node_modules"), {
       recursive: true,
       force: true,
@@ -216,7 +216,7 @@ export class PlaygroundRuntime implements Runtime {
    * Boot, read what the runtime says about itself, stop.
    *
    * The version and extension list are taken from the runtime's OWN banner, not
-   * from our `--php` argument. Those are different quantities (CLAUDE.md §2.54):
+   * from our `--php` argument. Those are different quantities:
    * what we asked for is a request, what it printed is what is running, and
    * pre-flight is only worth anything if it compares the second one.
    */
@@ -261,7 +261,7 @@ export class PlaygroundRuntime implements Runtime {
             .filter(Boolean);
           result.extensionsKnown = true;
         }
-        // ⛔ W43-81 (D25919): with `--wp latest` (the scaffold's default) the banner says
+        // ⛔ With `--wp latest` (the scaffold's default) the banner says
         // "WordPress latest", which is correctly refused as a version above — and nothing else
         // was read, so `dev --once` printed "wordpress not reported" and `check` could never
         // compare WordPress for any project that had not pinned a version. The runtime names

@@ -195,7 +195,7 @@ export interface SiteWebLogs {
   error: string;
   truncated: boolean;
   unreadable: boolean;
-  /** Per-stream readability (W43-54). Absent on an older API — treat as true. */
+  /** Per-stream readability. Absent on an older API — treat as true. */
   access_available?: boolean;
   error_available?: boolean;
 }

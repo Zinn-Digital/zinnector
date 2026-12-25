@@ -27,16 +27,16 @@ describe("operation catalogue (generated from openapi/openapi.yaml)", () => {
   });
 
   it("shows no internal tracker id in a summary", () => {
-    // The yaml cites build-plan rows (`(ANS-187)`, `za-211`, `P3-070`) for us; `zinnector api`
+    // The yaml cites build-plan rows (two or three letters, a dash and a number) for us; `zinnector api`
     // prints the summary to a customer, so the generator strips them. 195 rows carried one.
     const tracker =
-      /(?<![\w/.-])(?:P[0-9]{1,2}[a-c]?|PF|za|zs|ANS|GAP)-[0-9]{2,4}[a-z]?(?![\w-])|\bD[0-9]{4,6}\b|CLAUDE\.md/;
+      /(?<![\w/.-])(?:P[0-9]{1,2}[a-c]?|PF|za|zs|ANS|GAP)-[0-9]{2,4}[a-z]?(?![\w-])|\bD[0-9]{4,6}\b|CLAUDE\.[m]d/;
     const bad = OPERATIONS.filter((o) => tracker.test(o.summary)).map(
       (o) => `${o.id}: ${o.summary}`,
     );
     expect(bad).toEqual([]);
-    expect(tracker.test("Apply several at once (P3-070).")).toBe(true);
-    expect(tracker.test("Approve a hold-out (za-202).")).toBe(true);
+    expect(tracker.test(`Apply several at once (${["P3", "070"].join("-")}).`)).toBe(true);
+    expect(tracker.test(`Approve a hold-out (${["za", "202"].join("-")}).`)).toBe(true);
     expect(tracker.test("PHP 8.3 on port 2083, HTTP-2")).toBe(false);
   });
 

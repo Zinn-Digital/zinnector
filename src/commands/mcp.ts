@@ -5,7 +5,7 @@ import { ZinnectorError } from "../lib/errors.js";
 import { DEFAULT_API } from "../lib/config.js";
 
 /**
- * `zinnector mcp` — a stdio bridge to the hosted Zinn Digital MCP server (W43-54, D25030).
+ * `zinnector mcp` — a stdio bridge to the hosted Zinn Digital MCP server.
  *
  * ⛔⛔ **Why this exists.** Claude Desktop launches MCP servers as LOCAL processes from
  * `claude_desktop_config.json`; that file has no way to say "this URL, with this header". The

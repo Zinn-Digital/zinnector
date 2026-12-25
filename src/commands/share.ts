@@ -8,7 +8,7 @@ import { describeInvitation } from "./auth.js";
 import type { Invitation, SiteCollaborator, SiteCollaboratorRole } from "../lib/types.js";
 
 /**
- * Per-site developer access, from the terminal (docs/514).
+ * Per-site developer access, from the terminal.
  *
  * The OWNER's side — share one site with one person, see who holds it, take it back — and
  * the DEVELOPER's side — see and accept the invitations addressed to you. Every one of these

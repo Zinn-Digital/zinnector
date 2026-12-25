@@ -5,10 +5,10 @@
  *   node scripts/command-reference.mjs           # write every artefact
  *   node scripts/command-reference.mjs --check   # exit 1 if any artefact is stale
  *
- * ⚖️ Owner, 2026-09-06: *"the docs should show the full list of things like --help does"*
+ * The requirement: *"the docs should show the full list of things like --help does"*
  * — on the site, in the developer docs, in a KB article and in the READMEs. Four surfaces
  * that each hand-copy `--help` are four copies that drift the first time somebody adds a
- * flag (CLAUDE.md §2.24: a description written from intent corroborates the code it
+ * flag (a description written from intent corroborates the code it
  * misdescribes). So there is ONE walk of `buildProgram()` — the same object `--help`
  * prints from — and everything else is rendered from its output:
  *
@@ -159,7 +159,7 @@ const fence = (body, lang = "") => "```" + lang + "\n" + body.replace(/\n$/, "")
  * function. Escaping only `|` leaves the escape character itself unescaped, so a value
  * ending in `\` swallows the cell's own delimiter and a literal `\|` renders as a stray
  * backslash — CodeQL's `js/incomplete-sanitization`, which caught this on the first run
- * (D20887). It is not hypothetical here of all places: this lane exists because of Windows,
+ * of this script. It is not hypothetical here of all places: this check exists because of Windows,
  * and a Windows path in a command description is exactly the input that breaks it.
  */
 const cell = (s) => String(s).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
@@ -227,7 +227,7 @@ export function renderReadmeSection(reference) {
 
 /**
  * The registered marks, on every occurrence — the estate's brand rule for customer-facing
- * copy (`scripts/brand-gate.py`, docs/203 §8), applied to the KB article only. The README
+ * copy (`scripts/brand-gate.py`), applied to the KB article only. The README
  * and the JSON carry the CLI's own text as the CLI prints it.
  */
 export function brandMarks(text) {
@@ -301,7 +301,7 @@ export function spliceReadme(readme, section) {
 export async function loadProgram() {
   process.env.NO_COLOR = "1";
   // ⛔ NOT `dist/` — that is the directory the published package is built from, and a
-  // scratch file left there is a file a stranger downloads (§2.47: the artefact is the
+  // scratch file left there is a file a stranger downloads (the artefact is the
   // tarball, not the repository). `npm pack` picked up exactly this bundle, and a probe
   // script, before `files` was narrowed to `dist/index.js`.
   const scratch = join(ROOT, "node_modules", ".cache", "zinnector");

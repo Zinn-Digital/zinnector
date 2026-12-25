@@ -45,7 +45,7 @@ describe("spawn hygiene — no .cmd shim, no shell", () => {
   const files = [...walk(join(PACKAGE, "src")), ...walk(join(PACKAGE, "scripts"))];
 
   it("scans a real population of files", () => {
-    // §2.44 — a scanner pointed at an empty directory passes everything.
+    // A scanner pointed at an empty directory passes everything.
     expect(files.length).toBeGreaterThan(20);
     expect(files.some((f) => f.endsWith("playground.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("mutation-audit.mjs"))).toBe(true);

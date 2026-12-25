@@ -11,17 +11,16 @@ import { LINK, packSummary, readLink, uploadAndBuild, writeLink } from "../lib/u
 import { newerLines, sinceWindow } from "../lib/logfollow.js";
 
 /**
- * Zinn Deploy — container apps (`/v1/containers`, docs/1481, docs/1474).
+ * Zinn Deploy — container apps (`/v1/containers`).
  *
- * ZINNECTOR-AUDIT r1 (2026-12-23): the CLI had no way to reach an app at all. 0.1.8 predates the
- * container API, so even `zinnector api call listContainers` answered "no API operation". docs/1481
- * promised `zinnector deploy` for containers in Phase 2; this is it, as `zinnector apps …`, so the
+ * The CLI once had no way to reach an app at all. 0.1.8 predates the
+ * container API, so even `zinnector api call listContainers` answered "no API operation". It is
+ * `zinnector apps …` rather than `zinnector deploy`, so the
  * WordPress `deploy` keeps its meaning.
  *
  * ⛔ Which organisation. `GET /v1/containers` answers `[]` when the credential reaches several
- * organisations (an org plus its client sub-accounts) and none is named (`_acting_org` in
- * engine/engine/containers/views.py). The Raycast and VS Code clients hit exactly that (docs/1481
- * §6.7c). So a list or a create always NAMES the org: `--org`, else the key's own org from
+ * organisations (an org plus its client sub-accounts) and none is named.
+ * The Raycast and VS Code clients hit exactly that. So a list or a create always NAMES the org: `--org`, else the key's own org from
  * `/v1/api-keys/current`, else the person's single membership. Reads by app id need no org.
  */
 
@@ -37,7 +36,7 @@ export interface ContainerApp {
   port?: number;
   health_path?: string;
   auto_deploy?: boolean;
-  /** ZDQ-06a: a pull request gets its own preview app (paid plans). */
+  /** A pull request gets its own preview app (paid plans). */
   pr_previews?: boolean;
   /** Set on a PREVIEW app only: the app it previews and its pull request. */
   preview?: { of: string; pr?: number | null; repo?: string; sha?: string } | null;
@@ -908,7 +907,7 @@ export function registerApps(program: Command): void {
       log.ok(`${domain} removed from ${pc.bold(app.name)}`);
     });
 
-  // Zinnector idea 3: a preview app per pull request (engine ZDQ-06a, docs/1481).
+  // A preview app per pull request.
   const prev = apps
     .command("previews")
     .description("preview apps, one per pull request: list them, turn them on or off");

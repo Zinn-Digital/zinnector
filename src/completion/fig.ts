@@ -1,4 +1,4 @@
-// ZDQ-27 (register P4-39): the Fig / Amazon Q CLI autocomplete spec and the Warp workflows for the
+// The Fig / Amazon Q CLI autocomplete spec and the Warp workflows for the
 // `zinn` and `zinnector` binaries are GENERATED from the commander programs, so the published copies
 // in withfig/autocomplete and warpdotdev/workflows can never describe a command the CLI does not have.
 // `node completion.mjs` writes them to integrations/terminal-completions/; fig.test.ts fails when the

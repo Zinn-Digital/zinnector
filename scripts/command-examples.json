@@ -43,7 +43,7 @@
   },
   "link": {
     "command": "zinnector link example.com --repo acme/example-site --branch main",
-    "output": "✔ this project deploys to example.com (01a03f39-730a-7dc4-84b0-5d4f7582dd04)\n  written to zinnector.json — commit it so everyone deploys to the same slot\n✔ the platform will deploy acme/example-site (main)\n→ next: zinnector check"
+    "output": "✔ this project deploys to example.com (01a00020-0000-7000-8000-000000000020)\n  written to zinnector.json — commit it so everyone deploys to the same slot\n✔ the platform will deploy acme/example-site (main)\n→ next: zinnector check"
   },
   "check": {
     "command": "zinnector check",
@@ -52,7 +52,7 @@
   },
   "push": {
     "command": "zinnector push",
-    "output": "Deploy to example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n───────────────────────────────────────────────────────────────\n\n✔ pre-flight: 8 passed  ·  0 to look at  ·  2 could not be checked\n→ pushing main (4f1c2a9b add the contact form)\n✔ pushed\n● deploy 7c0e… started — watching\n✔ deployed 4f1c2a9b in 48s\n\n  status    success\n  commit    4f1c2a9b\n  url       https://example.com"
+    "output": "Deploy to example.com  ·  01a00020-0000-7000-8000-000000000020\n───────────────────────────────────────────────────────────────\n\n✔ pre-flight: 8 passed  ·  0 to look at  ·  2 could not be checked\n→ pushing main (4f1c2a9b add the contact form)\n✔ pushed\n● deploy 7c0e… started — watching\n✔ deployed 4f1c2a9b in 48s\n\n  status    success\n  commit    4f1c2a9b\n  url       https://example.com"
   },
   "deploy": {
     "command": "zinnector deploy example.com",
@@ -145,7 +145,7 @@
   "share": {
     "command": "zinnector share example.com dev@agency.test --role editor --reason \"rebuild the checkout\"",
     "note": "the exact shape the command prints; your domains, ids and dates will differ",
-    "output": "Shared example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n────────────────────────────────────────────────────────────\n\n✔ invited dev@agency.test as editor\n  They have no account yet, so an invitation has been emailed. Until they\n  sign in and accept it they can see nothing; the moment they do, the site is theirs.\n\n→ what they do next, on their own machine:\n    npm i -g zinnector && zinnector login   # sign in as themselves\n    zinnector clone example.com   # pull the files down\n"
+    "output": "Shared example.com  ·  01a00020-0000-7000-8000-000000000020\n────────────────────────────────────────────────────────────\n\n✔ invited dev@agency.test as editor\n  They have no account yet, so an invitation has been emailed. Until they\n  sign in and accept it they can see nothing; the moment they do, the site is theirs.\n\n→ what they do next, on their own machine:\n    npm i -g zinnector && zinnector login   # sign in as themselves\n    zinnector clone example.com   # pull the files down\n"
   },
   "collaborators": {
     "command": "zinnector collaborators example.com",
@@ -168,13 +168,13 @@
     "output": "\nInvitations  ·  0\n──────────────────\n\n● nothing waiting for you\n"
   },
   "invitations accept": {
-    "command": "zinnector invitations accept 01a03f39-9c11-7b02-a7e0-2e4d0c5f1b77",
+    "command": "zinnector invitations accept 01a00021-0000-7000-8000-000000000021",
     "note": "the exact shape the command prints; your domains, ids and dates will differ",
     "output": "✔ you now have access to example.com\n"
   },
   "pull": {
     "command": "zinnector pull",
-    "output": "Pull example.com  ·  01a03f39-730a-7dc4-84b0-5d4f7582dd04\n─────────────────────────────────────────────────────────────\n\n● via git — the site syncs to its own repository and this is a clone of it\n✔ fast-forwarded 3 commits 4f1c2a9b → 9d2e7c14\n\n● not synced, and why\n  ✖ database                     the local playground has its own; the site's is not copied\n  ✖ offloaded media              objects in storage are not in the site's files\n  ✖ anything outside the repository  only wp-content syncs\n\n→ next: zinnector dev"
+    "output": "Pull example.com  ·  01a00020-0000-7000-8000-000000000020\n─────────────────────────────────────────────────────────────\n\n● via git — the site syncs to its own repository and this is a clone of it\n✔ fast-forwarded 3 commits 4f1c2a9b → 9d2e7c14\n\n● not synced, and why\n  ✖ database                     the local playground has its own; the site's is not copied\n  ✖ offloaded media              objects in storage are not in the site's files\n  ✖ anything outside the repository  only wp-content syncs\n\n→ next: zinnector dev"
   },
   "clone": {
     "command": "zinnector clone client.example.com",
@@ -245,19 +245,19 @@
     "output": "\nApps  ·  2\n───────────\napp                     status    plan       release   address\nmy-app                  running   ctr_free   r3        https://my-app-2c1edd.zinndeploy.app\nshop-api                running   ctr_512m   r4        https://shop-api-936e52.zinndeploy.app\n"
   },
   "apps list": {
-    "command": "zinnector apps list --org 01a214ed-58e4-7463-9f62-d8fe307aa9ed",
+    "command": "zinnector apps list --org 01a00022-0000-7000-8000-000000000022",
     "note": "--org names a client sub-account when the key reaches several",
     "output": "\nApps  ·  2\n───────────\napp                     status    plan       release   address\nmy-app                  running   ctr_free   r3        https://my-app-2c1edd.zinndeploy.app\nshop-api                running   ctr_512m   r4        https://shop-api-936e52.zinndeploy.app\n"
   },
   "apps create": {
     "command": "zinnector apps create my-app --port 8080",
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
-    "output": "✔ created my-app (ctr_free) · 01a2a477-bed3-76c7-954a-a7e10495d583\n→ next: zinnector apps deploy my-app --git https://github.com/you/repo"
+    "output": "✔ created my-app (ctr_free) · 01a00024-0000-7000-8000-000000000024\n→ next: zinnector apps deploy my-app --git https://github.com/you/repo"
   },
   "apps status": {
     "command": "zinnector apps status my-app",
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
-    "output": "\nmy-app  ·  01a2a477-bed3-76c7-954a-a7e10495d583\n───────────────────────────────────────────────\nstatus        running\naddress       https://my-app-2c1edd.zinndeploy.app\nplan          ctr_free\nrelease       r3\nport          8080\nhealth path   —\nauto deploy   on\ndomains       —\nenv           NODE_ENV\nsecrets       DATABASE_URL\n"
+    "output": "\nmy-app  ·  01a00024-0000-7000-8000-000000000024\n───────────────────────────────────────────────\nstatus        running\naddress       https://my-app-2c1edd.zinndeploy.app\nplan          ctr_free\nrelease       r3\nport          8080\nhealth path   —\nauto deploy   on\ndomains       —\nenv           NODE_ENV\nsecrets       DATABASE_URL\n"
   },
   "apps deploy": {
     "command": "zinnector apps deploy my-app --git https://github.com/you/repo",
@@ -377,6 +377,6 @@
   "apps db add": {
     "command": "zinnector apps db add my-app orders",
     "note": "PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
-    "output": "✔ orders attached to my-app as DATABASE_URL (secret)\n  allowed from 46.225.45.69; the app restarts to pick it up"
+    "output": "✔ orders attached to my-app as DATABASE_URL (secret)\n  allowed from 203.0.113.25; the app restarts to pick it up"
   }
 }

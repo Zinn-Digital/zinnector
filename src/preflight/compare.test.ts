@@ -176,7 +176,7 @@ describe("checkDisk", () => {
 
   it("distinguishes 'no cap enforced' from 'no figures at all'", () => {
     // Both have diskLimitMb === null, and they are DIFFERENT answers: one is a
-    // fact about the plan, the other is a blind instrument (CLAUDE.md §2.44).
+    // fact about the plan, the other is a blind instrument.
     expect(checkDisk(local(), slot({ diskLimitMb: null, diskUsedMb: 42 })).severity).toBe("pass");
     expect(checkDisk(local(), slot({ diskLimitMb: null, diskUsedMb: null })).severity).toBe(
       "unknown",

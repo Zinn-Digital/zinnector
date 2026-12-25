@@ -24,7 +24,7 @@ import {
  * Gather both halves and run the comparison.
  *
  * ⛔ The local PHP version has TWO meanings and they are not interchangeable
- * (CLAUDE.md §2.54 — name the quantity, then check it is the same noun):
+ * (name the quantity, then check it is the same noun):
  *
  *   declared  what `zinnector.json` says you develop against
  *   measured  what the runtime actually booted and reported
@@ -80,7 +80,7 @@ export async function runPreflight(opts: {
     inodesUsed: quotaV?.inodes_used ?? null,
     inodesLimit: quotaV?.inodes_limit ?? null,
     wordpress: wpV?.installed ? wpV.version || null : null,
-    // ⛔ W43-81: the removed `/hosting` endpoint described a vendor PACKAGE and our own fleet has none, so it is
+    // ⛔ The removed `/hosting` endpoint described a vendor PACKAGE and our own fleet has none, so it is
     // unreadable for every fleet site and this was `null` — "could not tell whether the slot has
     // finished provisioning" on a site that had been active for days. The site's own lifecycle
     // status answers the same question for every target.
@@ -89,8 +89,8 @@ export async function runPreflight(opts: {
     features: [],
     // ⛔ A 404 on /repo means "no repository connected", which is a FACT.
     // A network failure also lands here and means "could not see". They are
-    // different answers, and only the first one is safe to report as `false`
-    // (§2.44). `repo.status === "rejected"` cannot tell them apart on its own,
+    // different answers, and only the first one is safe to report as `false`.
+    // `repo.status === "rejected"` cannot tell them apart on its own,
     // so we lean on the deploy record, which is a cheap database read that
     // succeeds either way and carries the repo name when there is one.
     repoConnected: repoV ? true : deployV ? Boolean(deployV.repo) : null,

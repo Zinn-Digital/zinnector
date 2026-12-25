@@ -26,7 +26,7 @@ const api = () =>
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("the engine's error envelope — D25913", () => {
+describe("the engine's error envelope", () => {
   it("prints the engine's sentence, not its JSON", async () => {
     respond(404, {
       error: {
@@ -93,7 +93,7 @@ describe("saveProfile — a second identity does not take over", () => {
   });
 
   it("a plain `zinnector login` becomes current, whatever was current before", () => {
-    // ⛔ W43-81: after `logout`, `removeProfile` promotes a surviving profile — so without this
+    // ⛔ After `logout`, `removeProfile` promotes a surviving profile — so without this
     // the next plain `login` stored a working sign-in that nothing used, and every command ran
     // as the leftover identity. `login --profile x` still leaves the session alone.
     saveProfile("devtool", { token: "d" }, true);

@@ -13,7 +13,7 @@ import { npmCliFor, npmCliCandidates } from "./node.js";
  * **the whole suite ran on Linux**, where `spawn("npm.cmd", …)` is simply a missing file
  * and the code path that matters is never taken. `spawn-hygiene.test.ts` closed half of
  * that — it reads the SOURCE and refuses a `.cmd` literal or `shell: true` — but a grep
- * is a claim about the source, never about the operating system (CLAUDE.md §2.54: name
+ * is a claim about the source, never about the operating system (name
  * the quantity your instrument returns and check it is the same noun as the question).
  *
  * This file is the other half, and it only means anything when it EXECUTES. It:
@@ -29,7 +29,7 @@ import { npmCliFor, npmCliCandidates } from "./node.js";
  * agreeing with us.
  *
  * ⛔ Off Windows every case is SKIPPED rather than passed. A suite that reported green
- * here on Linux would be the exact instrument that let 0.1.1 ship (§2.44 — the ambiguous
+ * here on Linux would be the exact instrument that let 0.1.1 ship (the ambiguous
  * value must never be the reassuring one).
  */
 

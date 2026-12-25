@@ -6,7 +6,7 @@ import { data, heading, log, orDash, pc, table } from "../lib/ui.js";
 import { statusChip } from "./sites.js";
 
 /**
- * Servers and mailboxes — the two resources of the platform the CLI could not list (P4-171).
+ * Servers and mailboxes — the two resources of the platform the CLI could not list.
  * Both are read-only here: ordering a server spends money and creating a mailbox returns a
  * password once, so those stay behind `zinnector api orderComputeServer|createMailbox`.
  */

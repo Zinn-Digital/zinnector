@@ -34,7 +34,7 @@ import { ZinnectorError } from "../lib/errors.js";
  *    `@php-wasm/node` depends on `fs-ext-extra-prebuilt`, whose `binaries/` directory
  *    carries `node-20.0.0` … `node-25.0.0` for every platform and NOTHING NEWER — measured
  *    on 2.2.7 (what the playground pins), on 2.2.13 (2026-08-22) and RE-MEASURED on **2.2.14,
- *    its latest on 2026-09-08** (W41-U), which still stops at 25. ⭐ Re-measuring is the
+ *    its latest on 2026-09-08**, which still stops at 25. ⭐ Re-measuring is the
  *    instruction this note gives its reader, so it is what the note's own author owed it:
  *
  *        tar tzf fs-ext-extra-prebuilt-2.2.13.tgz | grep win32-x64
@@ -277,7 +277,7 @@ export async function ensureManagedNode(
   const unpacked = join(MANAGED_NODE_DIR, asset.dir);
   const archive = join(MANAGED_NODE_DIR, asset.file);
   // A previous attempt that died mid-way leaves a directory that looks installed and is
-  // not. Remove it rather than trusting it (§2.44 — "exists" is not "works").
+  // not. Remove it rather than trusting it ("exists" is not "works").
   rmSync(unpacked, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
   rmSync(archive, { force: true, maxRetries: 5, retryDelay: 250 });
 

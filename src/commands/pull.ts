@@ -38,7 +38,7 @@ import type { Site, SiteRepo, SiteRepoSync, SiteWordPress } from "../lib/types.j
  * `zinnector new` creates, so `zinnector dev` serves it in the next breath. Every run prints
  * the same list, with counts.
  *
- * ⭐ **And the database, since W43-95 — owner ruling, 2026-09-15.** A FLEET archive is
+ * ⭐ **And the database.** A FLEET archive is
  * `dump.sql` beside `www/` — `own_worker.backup` writes exactly those two members, and on
  * 2026-09-15 all 507 backup rows on production carried an unrecorded `archive_layout`,
  * i.e. every archive this estate holds is that shape. (An external-channel archive is a
@@ -204,7 +204,7 @@ Works for a site an owner shared with you: sign in with ${pc.cyan("zinnector log
           mkdirSync(dir, { recursive: true });
         }
 
-        // ⛔ W43-54 (D25032): this wrote `php 8.3, wordpress latest` for EVERY site — measured
+        // ⛔ This wrote `php 8.3, wordpress latest` for EVERY site — measured
         // on a static site, whose zinnector.json then told `dev` and `check` to treat plain
         // HTML as a WordPress install. Only a WordPress site gets the WordPress fields.
         const isWordPress = isWordPressSite(site);
@@ -226,7 +226,7 @@ Works for a site an owner shared with you: sign in with ${pc.cyan("zinnector log
               ? { php: site.php_version }
               : {}),
         };
-        // ⛔⛔ W43-54 (D25034): the project file and .gitignore used to be written HERE, before
+        // ⛔⛔ The project file and .gitignore used to be written HERE, before
         // the pull — so on the git seam the fresh clone was dirty with two files `clone` had
         // just created, and `pullViaGit` refused it ("your working copy has uncommitted
         // changes"). Every git-seam clone ended in that refusal; measured on production
@@ -469,7 +469,7 @@ async function pullViaBackup(
     });
   }
 
-  // ⛔ W43-54 (D25032): the backup seam extracts `wp-content`, so for any other kind of site it
+  // ⛔ The backup seam extracts `wp-content`, so for any other kind of site it
   // downloaded an archive and then refused it ("the archive holds no wp-content tree") — a
   // spent backup and a dead end. For those sites the git seam is the way down, and the
   // command that switches it on now exists.
@@ -498,7 +498,7 @@ async function pullViaBackup(
     );
     log.dim("  --fresh takes a new one; --max-age changes how old is acceptable");
   } else {
-    // ⛔⛔ **The older archive is the FALLBACK, not a dead end** (W43-95, measured on
+    // ⛔⛔ **The older archive is the FALLBACK, not a dead end** (measured on
     // production as the person this feature is for). This branch used to insist on taking a
     // fresh backup, and the `editor` role — the one the sharing screen tells an owner to give
     // a developer — holds `hosting.backup.export` and NOT `hosting.backup.manage`. A site
@@ -554,7 +554,7 @@ async function pullViaBackup(
   // ⛔⛔ **An archive the platform calls RESTORABLE can still hold no document root, and
   // walking past it is the difference between a working pull and a dead end.** Measured on
   // production 2026-09-15: the newest restorable backup of a real shared site was 18 KB and
-  // listed ONE entry — `dump.sql`, no `www/` at all — the empty-backup defect W43-54 found on
+  // listed ONE entry — `dump.sql`, no `www/` at all — the empty-backup defect found on
   // the fleet driver (`--ignore-failed-read` plus a `www` SYMLINK makes `tar` exit 0 over a
   // missing docroot). The driver refuses to produce one now, so no NEW backup can look like
   // this; the rows already in the table still do, and they are still flagged restorable.
@@ -679,8 +679,8 @@ function useOlder(row: BackupRow, why: string): BackupRow {
  *
  * ⛔⛔ **A 403 here is not the developer's problem to solve and must not end the command.**
  * `hosting.backup.manage` is what taking a backup needs, and a per-site EDITOR deliberately
- * does not hold it (W40-DEVTOOL: they may read a site out, never overwrite it). Before
- * W43-95 that refusal propagated, and a developer who had been given a site correctly, by an
+ * does not hold it (they may read a site out, never overwrite it). That
+ * refusal used to propagate, and a developer who had been given a site correctly, by an
  * owner who had done everything right, was told *"your account is not allowed to do that"*
  * about a site they had every right to pull.
  *
@@ -764,7 +764,7 @@ interface DownloadGrant {
 
 /**
  * Ask for a backup's download grant, waiting while an INCREMENTAL's complete archive is
- * assembled (`202 {status: "preparing"}`, docs/349 §8). ⛔ An incremental's own object is one
+ * assembled (`202 {status: "preparing"}`). ⛔ An incremental's own object is one
  * night's delta; the engine never hands it out, and this never settles for less than a grant.
  */
 async function downloadGrant(
@@ -893,7 +893,7 @@ export const DATABASE_FILE = "database.sql";
  * ⛔ **Returns a reason, never silence.** Four different things can leave a project with no
  * `database.sql` — the customer passed `--no-database`, the archive has no dump, the backup
  * row says it carries none, or `tar` failed — and a developer staring at an empty WordPress
- * needs to know which. §2.44: the absence must not be the reassuring value.
+ * needs to know which. The absence must not be the reassuring value.
  *
  * ⛔ **Failure here is reported and is NOT fatal.** The files really did extract; throwing
  * now would leave a project that is half-populated and a command that reported an error, so
@@ -1075,7 +1075,7 @@ function notSynced(info: {
   }
 }
 
-/** Why this run has no `database.sql` — one sentence per distinguishable cause (§2.44). */
+/** Why this run has no `database.sql` — one sentence per distinguishable cause. */
 function databaseWhyNot(seam: Seam, outcome: DatabaseOutcome | undefined): string {
   if (seam === "git") return "a repository holds files; the database comes down with --via backup";
   switch (outcome?.reason) {

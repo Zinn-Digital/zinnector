@@ -7,7 +7,7 @@ import { data, heading, log, orDash, pc, table } from "../lib/ui.js";
 import type { Site, SiteRepo, SiteRepoSync } from "../lib/types.js";
 
 /**
- * `zinnector sync` — two-way sync between a hosted site and its repository (W43-54).
+ * `zinnector sync` — two-way sync between a hosted site and its repository.
  *
  * ⛔ Before this command the CLI could USE two-way sync (`pull` runs it when it is on) and could
  * not turn it on, read where it stood, or clear a held one — each of those sent a developer to
@@ -68,10 +68,10 @@ function render(site: { primary_domain: string; name: string }, sync: SiteRepoSy
 /**
  * A refusal the server EXPLAINED deserves the command that fixes it, not `zinnector --help`.
  *
- * ⛔ W43-81 (D25924): the engine answers 422 *"This GitHub connection has no usable credential.
+ * ⛔ The engine answers 422 *"This GitHub connection has no usable credential.
  * Reconnect the account and try again."* — a sentence a person can act on — and the CLI printed
- * `try zinnector --help` underneath it, which lists commands and reconnects nothing. §6 says an
- * error says what went wrong AND how to fix it; a remedy that cannot fix it is the half that was
+ * `try zinnector --help` underneath it, which lists commands and reconnects nothing. An
+ * error must say what went wrong AND how to fix it; a remedy that cannot fix it is the half that was
  * missing. The repository is already known here, so the remedy is the literal reconnect command.
  */
 export async function reconnectRemedy(api: ZinnApi, site: Site, err: unknown): Promise<unknown> {

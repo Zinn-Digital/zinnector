@@ -3,7 +3,7 @@ import { buildProgram } from "../program.js";
 import { pickMailService } from "./estate.js";
 import { ZinnectorError } from "../lib/errors.js";
 
-describe("servers and mailboxes commands (P4-171)", () => {
+describe("servers and mailboxes commands", () => {
   it("are registered on the program", () => {
     const top = buildProgram().commands;
     const sub = (parent: string) =>

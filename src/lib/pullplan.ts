@@ -3,20 +3,20 @@
  * tested without a platform, an archive or a network.
  *
  * ── Two seams, and why the CLI builds no third ───────────────────────────────
- * The estate already moves a site's files in two honest ways (CLAUDE.md §2.6 — no second
+ * The estate already moves a site's files in two honest ways (no second
  * transport for a thing that has one):
  *
- *   git     two-way sync (docs/132 §5). The platform commits the site's document root into
+ *   git     two-way sync. The platform commits the site's document root into
  *           the customer's OWN repository; `pull` asks for that commit and fast-forwards
  *           the local clone. Exact, incremental, and it already carries the discipline
  *           the RepoSyncCard has: a HELD sync (`conflict` / `adopt`) stops here too, with
  *           both commits named, and nothing is overwritten on either side.
  *   backup  the export the platform sells as "your data is yours" (`downloadSiteBackup`).
  *           A complete archive of the document root plus a database dump; `pull` takes
- *           the `wp-content` tree out of it, and — since W43-95 — the dump as well.
+ *           the `wp-content` tree out of it, and the dump as well.
  *
  * ⛔⛔ **The database was in the archive the whole time and was being deleted on arrival.**
- * Until W43-95 the dump landed in `skipped` with the reason `"database"`, the help text
+ * The dump used to land in `skipped` with the reason `"database"`, the help text
  * said *"✖ the database — the local playground has its own"*, and a developer who had been
  * given a site had no way to get its content at all: they could pull the theme they were
  * hired to change and then had to look at it against an empty WordPress. Nothing was
@@ -302,7 +302,7 @@ export function newestRestorable(rows: readonly BackupRow[]): BackupRow | null {
  * ⛔⛔ It walks rather than taking the first because **an archive the platform calls
  * restorable can still hold no document root**. Measured on production 2026-09-15: the newest
  * restorable backup of a real shared site was 18 KB and listed ONE entry — `dump.sql`, no
- * `www/` — which is W43-54's empty-backup defect (`--ignore-failed-read` plus a `www` SYMLINK
+ * `www/` — which is the empty-backup defect (`--ignore-failed-read` plus a `www` SYMLINK
  * lets `tar` exit 0 over a missing docroot). The fleet driver refuses to produce one now; the
  * rows already in the table are still flagged restorable and always will be.
  */

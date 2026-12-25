@@ -13,8 +13,8 @@ import { VERSION } from "../version.js";
 /**
  * The one place the CLI talks to the engine.
  *
- * Everything the tool can do is an operation in `openapi/openapi.yaml`
- * (CLAUDE.md §2.5). This client deliberately holds NO knowledge of what the
+ * Everything the tool can do is an operation in `openapi/openapi.yaml`.
+ * This client deliberately holds NO knowledge of what the
  * endpoints mean — no allow-lists, no enums, no copies of server-side rules.
  * The spec's own note on `listWordPressCliCommands` says why: a client-side
  * copy is a second authority that starts identical and drifts, so the day a
@@ -207,7 +207,7 @@ export class ZinnApi {
       const err = this.toApiError(res, parsed, text);
 
       // 429 and 5xx are worth another go; everything else is the caller's fault
-      // and retrying just bills the same wrong answer again (CLAUDE.md §2.37).
+      // and retrying just bills the same wrong answer again.
       // A used-up trial allowance does not reopen in seconds, so it is never retried.
       const retryable =
         (res.status === 429 && !isTrialLimit(err.code)) ||
@@ -258,7 +258,7 @@ export class ZinnApi {
    * is the part a generic client CAN reason about.
    */
   private toApiError(res: Response, parsed: unknown, raw: string): ApiError {
-    // ⛔ W43-81 (D25913): the engine's envelope is `{"error": {code, message, details,
+    // ⛔ The engine's envelope is `{"error": {code, message, details,
     // request_id, failure}}` (spec `Error`). This read `detail`/`title`/`message` off the TOP
     // level, found none, and printed the raw JSON — so the one sentence the engine wrote for a
     // person arrived wrapped in braces, with the code and request id unparsed.
@@ -279,7 +279,7 @@ export class ZinnApi {
       res.headers.get("x-request-id") ??
       body.request_id ??
       undefined;
-    // CLAUDE.md §2.57: when an AI path classified the failure, say where to look — the vendor's
+    // When an AI path classified the failure, say where to look — the vendor's
     // status page for an outage, its billing or keys page for a problem with the customer's key.
     const failure = body.failure;
     const failureLinks = failure
@@ -350,7 +350,7 @@ export class ZinnApi {
     if (res.status === 404 && engineMessage && !GENERIC_NOT_FOUND.test(engineMessage)) {
       chosen = { message: "not found", remedy: "zinnector status" };
     }
-    // ZDGROW-02: the anonymous trial's limits (3 a day per network, a bound on live trials) are
+    // The anonymous trial's limits (3 a day per network, a bound on live trials) are
     // not a rate-limit window, so "wait a minute" was wrong advice: a free account is the way on.
     if (res.status === 429 && isTrialLimit(body.code)) {
       chosen = {
@@ -392,7 +392,7 @@ function safeJson(text: string): unknown {
   }
 }
 
-/** The engine's anonymous-trial refusals (``TRIAL_LIMIT``, ``TRIALS_FULL``), ZDGROW-02. */
+/** The engine's anonymous-trial refusals (``TRIAL_LIMIT``, ``TRIALS_FULL``). */
 function isTrialLimit(code: string | undefined): boolean {
   return code === "TRIAL_LIMIT" || code === "TRIALS_FULL";
 }

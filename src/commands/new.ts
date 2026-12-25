@@ -8,7 +8,7 @@ import { heading, log, pc } from "../lib/ui.js";
 /**
  * `zinnector new` — scaffold something you can actually run in the next breath.
  *
- * ⛔ Nothing here is a placeholder (CLAUDE.md §2.41). Every template produces
+ * ⛔ Nothing here is a placeholder. Every template produces
  * files that boot: the plugin activates, the theme can be selected, the site
  * serves. A scaffold with a TODO in it is a "coming soon" page for developers.
  */

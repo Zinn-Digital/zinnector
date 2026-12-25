@@ -27,7 +27,7 @@ const credentialRefusal = () =>
     remedy: "zinnector --help",
   });
 
-describe("reconnectRemedy — D25924", () => {
+describe("reconnectRemedy", () => {
   it("replaces `zinnector --help` with the command that actually reconnects", async () => {
     const { api } = repoApi("Zinn-Digital/w4381-zinnector-proof");
     const out = await reconnectRemedy(api, SITE, credentialRefusal());
@@ -59,7 +59,7 @@ describe("reconnectRemedy — D25924", () => {
     expect(await reconnectRemedy(api, SITE, notFound)).toBe(notFound);
     const plain = new Error("socket hang up");
     expect(await reconnectRemedy(api, SITE, plain)).toBe(plain);
-    // ⭐ §2.44: a remap that never reads the repository would pass the two cases above by
+    // ⭐ A remap that never reads the repository would pass the two cases above by
     // doing nothing at all. Nothing was read here, and the first test proves it does read.
     expect(reads).toEqual([]);
   });

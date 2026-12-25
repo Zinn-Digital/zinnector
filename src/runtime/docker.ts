@@ -24,7 +24,7 @@ import type {
  * pretending otherwise.
  *
  * ⛔ Every PHP version below is a tag that was verified to exist on Docker Hub
- * rather than assumed (CLAUDE.md §2.2): `wordpress:php7.4-apache` through
+ * rather than assumed: `wordpress:php7.4-apache` through
  * `wordpress:php8.5-apache`. Playground additionally offers 5.2, which the
  * official images do not — `phpSupport()` reports that difference instead of
  * failing at `docker compose up` with a manifest error nobody can read.
@@ -55,8 +55,8 @@ export class DockerRuntime implements Runtime {
       };
     }
     // ⛔ `docker --version` answers from the CLI binary and says NOTHING about
-    // whether a daemon is running — the classic adjacent-question instrument
-    // (CLAUDE.md §2.54). `docker info` is the one that needs the daemon.
+    // whether a daemon is running — the classic adjacent-question instrument.
+    // `docker info` is the one that needs the daemon.
     const info = await capture("docker", ["info", "--format", "{{.ServerVersion}}"], 20_000);
     if (info.code !== 0) {
       return {
@@ -200,11 +200,11 @@ export class DockerRuntime implements Runtime {
     const installed = await wp(["core", "is-installed"]);
     if (installed.code === 0) return;
 
-    // ⭐ W43-95 — the site's OWN database, if `zinnector pull` brought one down. A
+    // ⭐ The site's OWN database, if `zinnector pull` brought one down. A
     // developer given one site pulls it and then wants to look at their change against the
     // real content; installing a blank WordPress over a dump that is sitting in the project
     // root is the version of this feature that produces a producer with nothing consuming
-    // it (§2.38). Importing is tried FIRST and a blank install is the fallback.
+    // it. Importing is tried FIRST and a blank install is the fallback.
     if (await this.importDatabase(dir, opts, url)) return;
 
     const spin = spinner("installing WordPress");

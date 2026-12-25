@@ -1,4 +1,4 @@
-// ── `zinn dev --db` — the live app's managed database, on this computer (ZDGROW-11) ────────────
+// ── `zinn dev --db` — the live app's managed database, on this computer ────────────
 //
 // An attached database reaches the live app as a write-only secret, over a CA file that exists
 // only in the container, through an allow-list this computer is not on. `--db` closes all three

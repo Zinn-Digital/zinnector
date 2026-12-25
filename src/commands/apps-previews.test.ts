@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { buildProgram } from "../program.js";
 import { previewsOf, type ContainerApp } from "./apps.js";
 
-const PARENT = "01a29386-26a7-707f-b8fd-75daae8f2c53";
-const ORG = "01a214ed-58e4-7463-9f62-d8fe307aa9ed";
+const PARENT = "01a00023-0000-7000-8000-000000000023";
+const ORG = "01a00022-0000-7000-8000-000000000022";
 
 const app = (over: Partial<ContainerApp> = {}): ContainerApp => ({
   id: PARENT,
@@ -20,7 +20,7 @@ const app = (over: Partial<ContainerApp> = {}): ContainerApp => ({
 
 const preview = (pr: number, over: Partial<ContainerApp> = {}): ContainerApp =>
   app({
-    id: `01a29386-26a7-707f-b8fd-0000000000${String(pr).padStart(2, "0")}`,
+    id: `01a00023-0000-7000-8000-0000000000${String(pr).padStart(2, "0")}`,
     name: `shop pr${pr}`,
     slug: `shop-dc04af-pr${pr}`,
     host: `shop-dc04af-pr${pr}.zinndeploy.app`,
@@ -61,7 +61,7 @@ async function run(args: string[]): Promise<string> {
   return out;
 }
 
-describe("zinnector apps previews (Zinnector idea 3, ZDQ-06a)", () => {
+describe("zinnector apps previews", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("lists only this app's live previews, newest pull request first", () => {

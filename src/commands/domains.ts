@@ -16,7 +16,7 @@ import type { DnsRecord, DomainSummary } from "../lib/types.js";
  */
 
 /**
- * ⛔ W43-81 (D25911): the engine names a domain `fqdn`. This read `name ?? domain`, neither of
+ * ⛔ The engine names a domain `fqdn`. This read `name ?? domain`, neither of
  * which the API sends, so `zinnector domains` printed a blank first column, `dns list
  * example.com` answered "no domain matching" for a domain listed one line above it, and every
  * DNS heading read "DNS — undefined". The older spellings stay as fall-backs only.

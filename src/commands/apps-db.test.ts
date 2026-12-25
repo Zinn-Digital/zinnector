@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { buildProgram } from "../program.js";
 import { pickDatabase, DATABASES_URL, type ContainerApp, type ManagedDb } from "./apps.js";
 
-const APP = "01a29386-26a7-707f-b8fd-75daae8f2c53";
-const ORG = "01a214ed-58e4-7463-9f62-d8fe307aa9ed";
+const APP = "01a00023-0000-7000-8000-000000000023";
+const ORG = "01a00022-0000-7000-8000-000000000022";
 
 const shop: ContainerApp = {
   id: APP,
@@ -17,7 +17,7 @@ const shop: ContainerApp = {
 };
 
 const db = (label: string, over: Partial<ManagedDb> = {}): ManagedDb => ({
-  id: `01a26c8a-4403-74a6-9ab2-${label.padEnd(12, "0").slice(0, 12)}`,
+  id: `01a00025-0000-7000-8000-${label.padEnd(12, "0").slice(0, 12)}`,
   label,
   engine: "postgres",
   status: "available",
@@ -35,7 +35,7 @@ function stubApi(dbs: ManagedDb[], calls: { method: string; url: string; body?: 
       else if (u.endsWith("/v1/databases")) body = { databases: dbs };
       else if (init?.method === "POST") {
         const sent = JSON.parse(String(init.body)) as { env_name: string; database_id: string };
-        body = { app: shop, ...sent, allowed_addresses: ["46.225.45.69"] };
+        body = { app: shop, ...sent, allowed_addresses: ["203.0.113.25"] };
       }
       return new Response(JSON.stringify(body), {
         status: 200,
@@ -101,7 +101,7 @@ describe("zinnector apps db (Zinnector idea 4)", () => {
       database_id: db("orders").id,
       env_name: "ORDERS_DB",
     });
-    expect(JSON.parse(out).allowed_addresses).toEqual(["46.225.45.69"]);
+    expect(JSON.parse(out).allowed_addresses).toEqual(["203.0.113.25"]);
   });
 
   it("add defaults the secret name to DATABASE_URL", async () => {

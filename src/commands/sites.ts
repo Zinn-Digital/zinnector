@@ -42,7 +42,7 @@ export function registerSites(program: Command): void {
       if (sites.length === 0) {
         heading("Sites", "0");
         log.plain("");
-        // §2.44 — an empty list is ambiguous, so say what it can mean rather
+        // An empty list is ambiguous, so say what it can mean rather
         // than presenting it as a clean result.
         log.warn("no sites came back");
         log.dim("  That may mean this organisation has none, or that the key lacks `sites.view`.");
@@ -80,7 +80,7 @@ export function registerSites(program: Command): void {
 
       // Read every facet at once. `settled` rather than `all` on purpose: a
       // site on our own fleet returns 404 for `hosting`, which is a fact about
-      // the site, not a failure of the command (CLAUDE.md §2.44 — distinguish
+      // the site, not a failure of the command (distinguish
       // "nothing to show" from "could not see").
       const [php, quota, db, deploy, wp] = await Promise.allSettled([
         api.get<SitePhpVersion>(`/v1/sites/${site.id}/php-version`),

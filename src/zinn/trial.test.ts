@@ -1,4 +1,4 @@
-// `zinn deploy` with nobody signed in starts a 24-hour trial and prints the claim link (ZDGROW-02).
+// `zinn deploy` with nobody signed in starts a 24-hour trial and prints the claim link.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,7 +87,7 @@ async function run(args: string[]): Promise<void> {
   }
 }
 
-describe("zinn deploy with no key (ZDGROW-02)", () => {
+describe("zinn deploy with no key", () => {
   beforeEach(() => {
     out = [];
     delete process.env["ZINNECTOR_TOKEN"];

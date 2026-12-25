@@ -125,7 +125,7 @@ export function spinner(text: string) {
     update(next: string) {
       if (next === current) return;
       current = next;
-      // ⛔ W43-81: without a terminal every update became its own line, so a 36 MB download
+      // ⛔ Without a terminal every update became its own line, so a 36 MB download
       // piped to a CI log printed "→ downloading 35.8 MB of 35.8 MB" dozens of times over. A
       // log is read, not watched: at most one line per five seconds, and never a repeat.
       if (!isTTY && Date.now() - lastSaid >= 5_000) {
@@ -220,7 +220,7 @@ export function renderError(err: unknown): number {
     `  ${pc.dim("this is a bug — please report it at")}  ` +
       // ⛔ The PUBLIC repo. This line is printed to every user on a crash, so it named
       // the private monorepo to everyone who ever hit a bug — the same defect as the
-      // `bugs` field, in the one place a metadata check cannot see (W39-AB, D19106).
+      // `bugs` field, in the one place a metadata check cannot see.
       pc.cyan("https://github.com/Zinn-Digital/zinnector/issues"),
   );
   if (process.env["ZINNECTOR_DEBUG"] && err instanceof Error && err.stack) {

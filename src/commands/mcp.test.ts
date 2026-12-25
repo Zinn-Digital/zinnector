@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { forward, rpcError } from "./mcp.js";
 
 /**
- * `zinnector mcp` — the stdio bridge Claude Desktop launches (W43-54, D25030).
+ * `zinnector mcp` — the stdio bridge Claude Desktop launches.
  *
  * ⛔ The live proof is a real client (Claude Code driving this bridge against production); these
  * pin the three behaviours a client would notice first and a reader would never: a notification

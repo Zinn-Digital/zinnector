@@ -14,7 +14,7 @@
  *      do not.
  *
  *   2. **"I could not check this" is its own outcome.** A check that cannot see
- *      its subject reports `unknown`, never `pass` — CLAUDE.md §2.44: the
+ *      its subject reports `unknown`, never `pass`: the
  *      ambiguous value is always the reassuring one, and a false all-clear is
  *      acted on by doing nothing, so nobody looks again. A clean run therefore
  *      says "9 passed, 2 could not be checked", not "all clear".
@@ -173,7 +173,7 @@ export function checkPhpVersion(local: LocalEnvironment, slot: SlotEnvironment):
   };
 }
 
-// ⛔ W43-81 (D25919): a `php.applied` check stood here and could only ever answer "could not
+// ⛔ A `php.applied` check stood here and could only ever answer "could not
 // confirm". `applied` is present on the PUT response alone — the spec says so — and pre-flight
 // reads the GET, so every `zinnector check` on every site carried an unanswerable unknown, and
 // its failure remedy named `zinnector status --watch`, a flag that has never existed. Whether a
@@ -246,7 +246,7 @@ export function checkPhpSwitchable(local: LocalEnvironment, slot: SlotEnvironmen
  * ⛔ This is a deliberate `unknown`, not a gap waiting to be filled. The public
  * API exposes the slot's FEATURES (a stable capability list), not its loaded
  * PHP extension set — so there is nothing to compare the local list against.
- * Reporting a `pass` here would be exactly the false all-clear §2.44 is about:
+ * Reporting a `pass` here would be exactly the false all-clear to avoid:
  * the check would look green while being blind to its own subject.
  */
 export function checkPhpExtensions(local: LocalEnvironment): Finding {
