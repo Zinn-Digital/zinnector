@@ -42,6 +42,8 @@ export interface ContainerApp {
   preview?: { of: string; pr?: number | null; repo?: string; sha?: string } | null;
   current_release?: number | null;
   custom_domains?: string[];
+  https_domains?: string[];
+  domain_target?: string;
   env?: Record<string, string>;
   secret_names?: string[];
   sleep?: { sleeps_when_idle?: boolean; asleep?: boolean };
@@ -151,9 +153,9 @@ interface Logs {
   cause?: { cause?: string; name?: string };
 }
 
-/** The live address of an app — its first custom domain once it has one, else its zinndeploy host. */
-export function liveUrl(app: Pick<ContainerApp, "host" | "custom_domains">): string {
-  const host = app.custom_domains?.[0] ?? app.host;
+/** The live address of an app: its first custom domain with HTTPS working, else its own host. */
+export function liveUrl(app: Pick<ContainerApp, "host" | "https_domains">): string {
+  const host = app.https_domains?.[0] ?? app.host;
   return host ? `https://${host}` : "";
 }
 
@@ -882,7 +884,7 @@ export function registerApps(program: Command): void {
   dom
     .command("add")
     .argument("<app>", "the app, by name, host or id")
-    .argument("<domain>", "e.g. app.example.com (point a CNAME at the app's built-in address)")
+    .argument("<domain>", "e.g. app.example.com (point a CNAME at the target this command prints)")
     .description("attach a custom domain (paid plans)")
     .option("--org <id>", "the organisation (default: the key's own)")
     .action(async (ref: string, domain: string, opts: { org?: string }) => {
@@ -891,7 +893,9 @@ export function registerApps(program: Command): void {
       const next = [...new Set([...(app.custom_domains ?? []), domain.toLowerCase()])];
       await patch(api, `/v1/containers/${app.id}`, { custom_domains: next });
       log.ok(`${domain} added to ${pc.bold(app.name)}`);
-      log.step(`point a CNAME for ${domain} at ${app.host ?? "the app's address"}`);
+      log.step(
+        `point a CNAME for ${domain} at ${app.domain_target ?? "the target shown on the app page"}`,
+      );
     });
   dom
     .command("rm")

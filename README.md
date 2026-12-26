@@ -1815,7 +1815,7 @@ zinnector apps domains add [options] <app> <domain>
 | argument | required | what it is |
 |---|---|---|
 | `app` | yes | the app, by name, host or id |
-| `domain` | yes | e.g. app.example.com (point a CNAME at the app's built-in address) |
+| `domain` | yes | e.g. app.example.com (point a CNAME at the target this command prints) |
 
 | option | what it does | default |
 |---|---|---|
@@ -3058,7 +3058,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.14**, MIT-licensed, requiring
+currently **v0.1.15**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

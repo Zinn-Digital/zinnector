@@ -1,5 +1,5 @@
 {
-  "version": "0.1.14",
+  "version": "0.1.15",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -1327,7 +1327,7 @@
                   "name": "domain",
                   "required": true,
                   "variadic": false,
-                  "description": "e.g. app.example.com (point a CNAME at the app's built-in address)"
+                  "description": "e.g. app.example.com (point a CNAME at the target this command prints)"
                 }
               ],
               "options": [
