@@ -362,6 +362,14 @@ export class ZinnApi {
       };
     }
 
+    // Attaching a database to a name the app already uses: say both ways on, not `status`.
+    if (res.status === 409 && body.code === "ENV_NAME_TAKEN") {
+      chosen = {
+        message: "the app already uses that name",
+        remedy: "run it again with --as <OTHER_NAME>, or with --replace to replace the secret",
+      };
+    }
+
     return new ApiError({
       status: res.status,
       code: body.code,

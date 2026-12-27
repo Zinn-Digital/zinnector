@@ -974,7 +974,7 @@ export function registerApps(program: Command): void {
 
   const dbc = apps
     .command("db")
-    .description("managed databases for an app: list them, attach one as DATABASE_URL");
+    .description("managed databases for an app: list them, attach one, detach it");
   dbc
     .command("list", { isDefault: true })
     .description("the account's managed databases (attach one with: zinnector apps db add)")
@@ -1005,16 +1005,23 @@ export function registerApps(program: Command): void {
     .argument("<app>", "the app, by name, host or id")
     .argument("[database]", "the database, by name or id (default: your only PostgreSQL one)")
     .description(
-      "attach a managed PostgreSQL database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up",
+      "attach a managed PostgreSQL, MySQL or Redis database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up",
     )
-    .option("--as <NAME>", "the secret's name in the app", "DATABASE_URL")
+    .option(
+      "--as <NAME>",
+      "the secret's name in the app (default: REDIS_URL for Redis, else DATABASE_URL)",
+    )
+    .option(
+      "--replace",
+      "replace a secret that already uses the name; its old value is kept and comes back on `apps db remove`",
+    )
     .option("--org <id>", "the organisation (default: the key's own)")
     .option("--json", "machine-readable output")
     .action(
       async (
         ref: string,
         dbRef: string | undefined,
-        opts: { as: string; org?: string; json?: boolean },
+        opts: { as?: string; replace?: boolean; org?: string; json?: boolean },
       ) => {
         const api = prof();
         const app = await resolveApp(api, ref, opts.org);
@@ -1022,7 +1029,12 @@ export function registerApps(program: Command): void {
         const res = await api.post<{
           env_name: string;
           allowed_addresses: string[];
-        }>(`/v1/containers/${app.id}/databases`, { database_id: db.id, env_name: opts.as });
+          replaced?: boolean;
+        }>(`/v1/containers/${app.id}/databases`, {
+          database_id: db.id,
+          ...(opts.as ? { env_name: opts.as } : {}),
+          ...(opts.replace ? { replace_existing: true } : {}),
+        });
         if (opts.json) return data(JSON.stringify(res, null, 2));
         log.ok(
           `${pc.bold(db.label)} attached to ${pc.bold(app.name)} as ${pc.bold(res.env_name)} (secret)`,
@@ -1030,8 +1042,51 @@ export function registerApps(program: Command): void {
         log.dim(
           `  allowed from ${res.allowed_addresses.join(", ")}; the app restarts to pick it up`,
         );
+        if (res.replaced) {
+          log.dim(
+            `  the old value of ${res.env_name} is kept: zinnector apps db remove puts it back`,
+          );
+        }
       },
     );
+
+  dbc
+    .command("remove")
+    .argument("<app>", "the app, by name, host or id")
+    .argument("<database>", "the attached database, by name or id")
+    .description(
+      "detach a managed database from an app: removes its connection string and, when no other app uses it, closes it to your apps. The database and its data are kept. The app restarts",
+    )
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .option("--json", "machine-readable output")
+    .action(async (ref: string, dbRef: string, opts: { org?: string; json?: boolean }) => {
+      const api = prof();
+      const app = await resolveApp(api, ref, opts.org);
+      const { databases } = await api.get<{
+        databases: { database_id: string; label: string }[];
+      }>(`/v1/containers/${app.id}/databases`);
+      const want = dbRef.toLowerCase();
+      const hit = databases.find((d) => d.database_id === dbRef || d.label.toLowerCase() === want);
+      if (!hit) {
+        throw new ZinnectorError({
+          message: `${dbRef} is not attached to ${app.name}`,
+          remedy: databases.length
+            ? `attached: ${[...new Set(databases.map((d) => d.label))].join(", ")}`
+            : `nothing is attached: zinnector apps db add ${app.name}`,
+        });
+      }
+      const res = await api.del<{ env_names: string[]; restored_env_names?: string[] }>(
+        `/v1/containers/${app.id}/databases/${hit.database_id}`,
+      );
+      if (opts.json) return data(JSON.stringify(res, null, 2));
+      log.ok(
+        `${pc.bold(hit.label)} detached from ${pc.bold(app.name)}: ${res.env_names.join(", ")} removed`,
+      );
+      if (res.restored_env_names?.length) {
+        log.dim(`  the earlier value is used again for ${res.restored_env_names.join(", ")}`);
+      }
+      log.dim("  the database and its data are kept; the app restarts");
+    });
 
   apps
     .command("diagnose")

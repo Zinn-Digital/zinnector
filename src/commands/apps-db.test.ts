@@ -33,6 +33,9 @@ function stubApi(dbs: ManagedDb[], calls: { method: string; url: string; body?: 
       let body: unknown = { results: [shop], plans: [] };
       if (u.includes("/v1/api-keys/current")) body = { org_id: ORG };
       else if (u.endsWith("/v1/databases")) body = { databases: dbs };
+      else if (u.endsWith(`/v1/containers/${APP}/databases`) && init?.method !== "POST") {
+        body = { databases: [{ database_id: db("cache").id, label: "Cache" }] };
+      } else if (init?.method === "DELETE") body = { app: shop, env_names: ["REDIS_URL"] };
       else if (init?.method === "POST") {
         const sent = JSON.parse(String(init.body)) as { env_name: string; database_id: string };
         body = { app: shop, ...sent, allowed_addresses: ["203.0.113.25"] };
@@ -104,11 +107,56 @@ describe("zinnector apps db (Zinnector idea 4)", () => {
     expect(JSON.parse(out).allowed_addresses).toEqual(["203.0.113.25"]);
   });
 
-  it("add defaults the secret name to DATABASE_URL", async () => {
+  it("add leaves the secret name to the API, which knows the engine", async () => {
     const calls: { method: string; url: string; body?: string }[] = [];
     stubApi([db("orders")], calls);
     await run(["apps", "db", "add", "shop", "orders", "--json"]);
     const post = calls.find((c) => c.method === "POST");
-    expect(JSON.parse(String(post?.body)).env_name).toBe("DATABASE_URL");
+    expect(JSON.parse(String(post?.body))).toEqual({ database_id: db("orders").id });
+  });
+
+  it("add replaces a name in use only on an explicit --replace", async () => {
+    const calls: { method: string; url: string; body?: string }[] = [];
+    stubApi([db("orders")], calls);
+    await run(["apps", "db", "add", "shop", "orders", "--replace", "--json"]);
+    const post = calls.find((c) => c.method === "POST");
+    expect(JSON.parse(String(post?.body))).toEqual({
+      database_id: db("orders").id,
+      replace_existing: true,
+    });
+  });
+
+  it("add names both ways on when the app already uses the name", async () => {
+    stubApi([db("orders")], []);
+    const answer = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) =>
+        init?.method === "POST"
+          ? new Response(JSON.stringify({ error: { code: "ENV_NAME_TAKEN", message: "in use" } }), {
+              status: 409,
+              headers: { "content-type": "application/json" },
+            })
+          : answer(url, init),
+      ),
+    );
+    await expect(run(["apps", "db", "add", "shop", "orders"])).rejects.toMatchObject({
+      code: "ENV_NAME_TAKEN",
+      remedy: expect.stringMatching(/--as .*--replace/),
+    });
+  });
+
+  it("remove detaches by name, and refuses one that is not attached", async () => {
+    const calls: { method: string; url: string; body?: string }[] = [];
+    stubApi([], calls);
+    const out = await run(["apps", "db", "remove", "shop", "cache", "--json"]);
+    const del = calls.find((c) => c.method === "DELETE");
+    expect(del?.url).toContain(`/v1/containers/${APP}/databases/${db("cache").id}`);
+    expect(JSON.parse(out).env_names).toEqual(["REDIS_URL"]);
+    calls.length = 0;
+    await expect(run(["apps", "db", "remove", "shop", "orders"])).rejects.toThrow(
+      /orders is not attached to shop/,
+    );
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 });

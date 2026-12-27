@@ -374,9 +374,13 @@
     "note": "the same as `zinnector apps db`",
     "output": "\nManaged databases  1\n──────────────────────\nname     engine          status      address\norders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:34001\n"
   },
+  "apps db remove": {
+    "command": "zinnector apps db remove my-app orders",
+    "output": "✔ orders detached from my-app: DATABASE_URL removed\n  the database and its data are kept; the app restarts"
+  },
   "apps db add": {
     "command": "zinnector apps db add my-app orders",
-    "note": "PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "note": "the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
     "output": "✔ orders attached to my-app as DATABASE_URL (secret)\n  allowed from 203.0.113.25; the app restarts to pick it up"
   }
 }

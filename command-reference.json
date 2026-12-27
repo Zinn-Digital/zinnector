@@ -1,5 +1,5 @@
 {
-  "version": "0.1.15",
+  "version": "0.1.16",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -1477,7 +1477,7 @@
         {
           "name": "apps db",
           "usage": "zinnector apps db [options] [command]",
-          "description": "managed databases for an app: list them, attach one as DATABASE_URL",
+          "description": "managed databases for an app: list them, attach one, detach it",
           "arguments": [],
           "options": [],
           "subcommands": [
@@ -1502,7 +1502,7 @@
             {
               "name": "apps db add",
               "usage": "zinnector apps db add [options] <app> [database]",
-              "description": "attach a managed PostgreSQL database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up",
+              "description": "attach a managed PostgreSQL, MySQL or Redis database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up",
               "arguments": [
                 {
                   "name": "app",
@@ -1520,8 +1520,11 @@
               "options": [
                 {
                   "flags": "--as <NAME>",
-                  "description": "the secret's name in the app",
-                  "default": "DATABASE_URL"
+                  "description": "the secret's name in the app (default: REDIS_URL for Redis, else DATABASE_URL)"
+                },
+                {
+                  "flags": "--replace",
+                  "description": "replace a secret that already uses the name; its old value is kept and comes back on `apps db remove`"
                 },
                 {
                   "flags": "--org <id>",
@@ -1535,8 +1538,42 @@
               "subcommands": [],
               "example": {
                 "command": "zinnector apps db add my-app orders",
-                "note": "PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+                "note": "the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
                 "output": "✔ orders attached to my-app as DATABASE_URL (secret)\n  allowed from 203.0.113.25; the app restarts to pick it up"
+              }
+            },
+            {
+              "name": "apps db remove",
+              "usage": "zinnector apps db remove [options] <app> <database>",
+              "description": "detach a managed database from an app: removes its connection string and, when no other app uses it, closes it to your apps. The database and its data are kept. The app restarts",
+              "arguments": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the app, by name, host or id"
+                },
+                {
+                  "name": "database",
+                  "required": true,
+                  "variadic": false,
+                  "description": "the attached database, by name or id"
+                }
+              ],
+              "options": [
+                {
+                  "flags": "--org <id>",
+                  "description": "the organisation (default: the key's own)"
+                },
+                {
+                  "flags": "--json",
+                  "description": "machine-readable output"
+                }
+              ],
+              "subcommands": [],
+              "example": {
+                "command": "zinnector apps db remove my-app orders",
+                "output": "✔ orders detached from my-app: DATABASE_URL removed\n  the database and its data are kept; the app restarts"
               }
             }
           ],

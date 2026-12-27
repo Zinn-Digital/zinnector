@@ -1978,7 +1978,7 @@ zinnector apps previews off my-app
 
 #### `zinnector apps db`
 
-Managed databases for an app: list them, attach one as DATABASE_URL.
+Managed databases for an app: list them, attach one, detach it.
 
 ```text
 zinnector apps db [options] [command]
@@ -2030,7 +2030,7 @@ orders   PostgreSQL 18   available   db-a7df3c13c062e672.db.zinndigital.com:3400
 
 ##### `zinnector apps db add`
 
-Attach a managed PostgreSQL database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up.
+Attach a managed PostgreSQL, MySQL or Redis database: opens it to your apps, stores the connection string as a secret and ships the CA. The app restarts to pick it up.
 
 ```text
 zinnector apps db add [options] <app> [database]
@@ -2043,7 +2043,8 @@ zinnector apps db add [options] <app> [database]
 
 | option | what it does | default |
 |---|---|---|
-| `--as <NAME>` | the secret's name in the app | `"DATABASE_URL"` |
+| `--as <NAME>` | the secret's name in the app (default: REDIS_URL for Redis, else DATABASE_URL) |  |
+| `--replace` | replace a secret that already uses the name; its old value is kept and comes back on `apps db remove` |  |
 | `--org <id>` | the organisation (default: the key's own) |  |
 | `--json` | machine-readable output |  |
 
@@ -2053,11 +2054,42 @@ zinnector apps db add [options] <app> [database]
 zinnector apps db add my-app orders
 ```
 
-**What you see** — PostgreSQL only; the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+**What you see** — the password is stored on the server, never printed; the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
 
 ```text
 ✔ orders attached to my-app as DATABASE_URL (secret)
   allowed from 203.0.113.25; the app restarts to pick it up
+```
+
+##### `zinnector apps db remove`
+
+Detach a managed database from an app: removes its connection string and, when no other app uses it, closes it to your apps. The database and its data are kept. The app restarts.
+
+```text
+zinnector apps db remove [options] <app> <database>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `database` | yes | the attached database, by name or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps db remove my-app orders
+```
+
+**What you see**
+
+```text
+✔ orders detached from my-app: DATABASE_URL removed
+  the database and its data are kept; the app restarts
 ```
 
 #### `zinnector apps diagnose`
@@ -3058,7 +3090,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.15**, MIT-licensed, requiring
+currently **v0.1.16**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.
