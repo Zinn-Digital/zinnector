@@ -149,6 +149,7 @@ export interface Build {
 }
 
 interface Logs {
+  filter?: { searched_lines: number; matched_lines: number } | null;
   pods?: { pod: string; ready?: boolean; restarts?: number; text?: string }[];
   cause?: { cause?: string; name?: string };
 }
@@ -487,7 +488,7 @@ export async function followLogs(
   app: Pick<ContainerApp, "id" | "name">,
   lines: number,
   json: boolean,
-  opts: { intervalMs?: number; stop?: () => boolean } = {},
+  opts: { intervalMs?: number; stop?: () => boolean; q?: string; errors?: boolean } = {},
 ): Promise<void> {
   const interval = opts.intervalMs ?? 2000;
   let stopped = false;
@@ -504,6 +505,8 @@ export async function followLogs(
       const res = await api.get<Logs>(`/v1/containers/${app.id}/logs`, {
         lines: since ? 1000 : lines,
         since_seconds: since,
+        q: opts.q,
+        errors: opts.errors ? true : undefined,
       });
       const pods = res.pods ?? [];
       const many = pods.length > 1;
@@ -865,6 +868,10 @@ export function registerApps(program: Command): void {
     .option("--release <n>", "what this release printed, kept for 30 days")
     .option("--part <part>", "with --release: failed, last or start")
     .option("-f, --follow", "keep printing new output as it is written, until Ctrl-C")
+    .option("-s, --search <words>", "only lines with all these words, in any case")
+    .option("--errors", "only lines that report a failure, with their stack traces")
+    .option("--since <time>", "only lines from then on: 15m, 2h or 3d ago, or a date and time")
+    .option("--until <time>", "only lines up to then, written like --since")
     .option("--org <id>", "the organisation (default: the key's own)")
     .option("--json", "machine-readable output")
     .action(
@@ -876,6 +883,10 @@ export function registerApps(program: Command): void {
           release?: string;
           part?: string;
           follow?: boolean;
+          search?: string;
+          errors?: boolean;
+          since?: string;
+          until?: string;
           org?: string;
           json?: boolean;
         },
@@ -898,13 +909,25 @@ export function registerApps(program: Command): void {
               message: "--follow reads the running container, not the previous one",
               remedy: `zinnector apps logs ${ref} --follow`,
             });
-          return followLogs(api, app, Number(opts.lines) || 100, Boolean(opts.json));
+          if (opts.since || opts.until)
+            throw new ZinnectorError({
+              message: "--follow prints new output, so --since and --until do not go with it",
+              remedy: `zinnector apps logs ${ref} --follow`,
+            });
+          return followLogs(api, app, Number(opts.lines) || 100, Boolean(opts.json), {
+            q: opts.search,
+            errors: opts.errors,
+          });
         }
         const res = await api.get<Logs>(`/v1/containers/${app.id}/logs`, {
           lines: Number(opts.lines) || 100,
           previous: opts.previous ? true : undefined,
           release: opts.release,
           part: opts.part,
+          q: opts.search,
+          errors: opts.errors ? true : undefined,
+          since: opts.since,
+          until: opts.until,
         });
         if (opts.json) return data(JSON.stringify(res, null, 2));
         const pods = res.pods ?? [];
@@ -921,6 +944,8 @@ export function registerApps(program: Command): void {
           log.dim(`── ${p.pod}${p.restarts ? `  (${p.restarts} restarts)` : ""}`);
           data(p.text ?? "");
         }
+        if (res.filter)
+          log.dim(`${res.filter.matched_lines} of ${res.filter.searched_lines} lines read match`);
       },
     );
 

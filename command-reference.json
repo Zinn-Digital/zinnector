@@ -1,5 +1,5 @@
 {
-  "version": "0.1.19",
+  "version": "0.1.20",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -1162,6 +1162,22 @@
             {
               "flags": "-f, --follow",
               "description": "keep printing new output as it is written, until Ctrl-C"
+            },
+            {
+              "flags": "-s, --search <words>",
+              "description": "only lines with all these words, in any case"
+            },
+            {
+              "flags": "--errors",
+              "description": "only lines that report a failure, with their stack traces"
+            },
+            {
+              "flags": "--since <time>",
+              "description": "only lines from then on: 15m, 2h or 3d ago, or a date and time"
+            },
+            {
+              "flags": "--until <time>",
+              "description": "only lines up to then, written like --since"
             },
             {
               "flags": "--org <id>",

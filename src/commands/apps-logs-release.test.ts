@@ -68,4 +68,15 @@ describe("zinnector apps logs --release (ZDLOGS part 2)", () => {
     await expect(run(["--part", "last"])).rejects.toThrow(/needs --release/);
     expect(urls.some((u) => u.includes("/logs"))).toBe(false);
   });
+
+  it("sends a search and says how much of the output matched (ZDLOGS part 3)", async () => {
+    await run(["--search", "cart 500", "--errors", "--since", "2h", "--until", "10m"]);
+    const asked = new URL(urls.find((u) => u.includes("/logs"))!).searchParams;
+    expect([asked.get("q"), asked.get("errors")]).toEqual(["cart 500", "true"]);
+    expect([asked.get("since"), asked.get("until")]).toEqual(["2h", "10m"]);
+  });
+
+  it("refuses --since with --follow instead of ignoring it", async () => {
+    await expect(run(["--follow", "--since", "2h"])).rejects.toThrow(/--since/);
+  });
 });
