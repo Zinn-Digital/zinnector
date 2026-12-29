@@ -29,7 +29,7 @@ interface Seen {
   headers: Record<string, string>;
 }
 
-function stub(seen: Seen[], finalBuild = "succeeded"): void {
+function stub(seen: Seen[], finalBuild = "succeeded", failure: Record<string, string> = {}): void {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string | URL, init?: RequestInit) => {
@@ -58,7 +58,7 @@ function stub(seen: Seen[], finalBuild = "succeeded"): void {
           201,
         );
       if (u.endsWith("/v1/public/deploy/trial/status"))
-        return json({ ...base, status: "running", build_status: finalBuild });
+        return json({ ...base, status: "running", build_status: finalBuild, ...failure });
       return json({ error: { code: "unexpected", message: u } }, 500);
     }),
   );
@@ -120,6 +120,28 @@ describe("zinn deploy with no key", () => {
       (err: unknown) => err instanceof ZinnectorError && String(err.detail).includes(CLAIM),
     );
   }, 20_000);
+
+  it.each([
+    [{ failure_code: "unknown_stack", failure_file: "" }, "add a Dockerfile. Claim the app"],
+    [
+      { failure_code: "missing_library", failure_file: "libatomic.so.1" },
+      "Reason: missing library (libatomic.so.1). Claim the app",
+    ],
+    [{ failure_code: "", failure_file: "" }, "Claim the app"],
+  ])(
+    "a failed trial build says why: %o",
+    async (failure, text) => {
+      stub([], "failed", failure);
+      const dir = mkdtempSync(join(tmpdir(), "zinn-trial-"));
+      await expect(run(["deploy", dir])).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof ZinnectorError &&
+          String(err.detail).includes(text) &&
+          String(err.detail).startsWith("Claim") === (failure.failure_code === ""),
+      );
+    },
+    20_000,
+  );
 
   it("a used-up trial allowance says sign up, never 'wait a minute'", async () => {
     const f = vi.fn(

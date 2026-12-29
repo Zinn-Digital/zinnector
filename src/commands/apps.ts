@@ -278,22 +278,134 @@ export function stillRolling(app: ContainerApp, before?: number | null): boolean
   return (app.current_release ?? 0) <= before;
 }
 
-async function waitForRunning(
+async function listReleases(api: ZinnApi, appId: string): Promise<Release[]> {
+  const res = await api.get<{ results?: Release[] } | Release[]>(
+    `/v1/containers/${appId}/releases`,
+  );
+  return Array.isArray(res) ? res : (res.results ?? []);
+}
+
+const newestNumber = (rows: Release[]): number => Math.max(0, ...rows.map((r) => r.number));
+
+/**
+ * The newest release made after `seen` when it did not start. The engine then keeps the older
+ * release serving and the app reads `running`, so the app row alone never says this deploy failed.
+ */
+export function failedSince(rows: Release[], seen: number): Release | undefined {
+  const newest = rows.find((r) => r.number === newestNumber(rows));
+  return newest && newest.number > seen && newest.status === "failed" ? newest : undefined;
+}
+
+/** The release a plain `rollback` goes back to: the newest older one that really ran. */
+export function previousRelease(rows: Release[], current?: number | null): Release | undefined {
+  return rows
+    .filter(
+      (r) =>
+        r.number < (current ?? Infinity) &&
+        (r.status === "live" || r.status === "superseded") &&
+        r.detail !== "superseded before it ran",
+    )
+    .sort((a, b) => b.number - a.number)[0];
+}
+
+/** How one release ended, or how far it is (`GET /v1/containers/{id}/releases/{number}`). */
+export interface ReleaseOutcome {
+  release: number;
+  outcome: "started" | "starting" | "died" | "replaced" | "unknown";
+  final: boolean;
+  crash?: { reason?: string } | null;
+  fix?: { do: string; how: string }[];
+  pods?: { ready: boolean; text: string }[];
+}
+
+const OUTCOME_EVERY_MS = 10_000;
+/** The engine tries a dead app again; one that is still dead after this long is not coming up. */
+const DEAD_FOR_MS = 30_000;
+
+/** The outcome of the newest release after `seen`; an unreadable answer is never an error here. */
+async function newestOutcome(
+  api: ZinnApi,
+  appId: string,
+  seen: number,
+): Promise<ReleaseOutcome | undefined> {
+  try {
+    const number = newestNumber(await listReleases(api, appId));
+    if (number <= seen) return undefined;
+    return await api.get<ReleaseOutcome>(`/v1/containers/${appId}/releases/${number}`);
+  } catch {
+    return undefined; // an engine without this call, or one failed read: the wait goes on
+  }
+}
+
+/** Why a release died: the reason, the first repair step and the last lines it printed. */
+function printDeath(o: ReleaseOutcome): void {
+  if (o.crash?.reason) log.plain(`  ${o.crash.reason}`);
+  const first = o.fix?.[0];
+  if (first) log.step(`${first.do}: ${first.how}`);
+  const text = (o.pods ?? []).find((p) => p.text.trim())?.text.trimEnd();
+  if (text) log.dim(text.split("\n").slice(-25).join("\n"));
+}
+
+/**
+ * Wait until the new release serves. `seen` is the newest release number BEFORE this change.
+ * A release that failed or never came live in time ends the command with exit code 1, and so
+ * does one whose app keeps dying: its last lines are printed after about half a minute.
+ */
+export async function waitForRunning(
   api: ZinnApi,
   appId: string,
   timeoutMin: number,
-  before?: number | null,
+  before: number | null | undefined,
+  seen: number,
 ): Promise<ContainerApp> {
   const sp = spinner("rolling out");
   const until = Date.now() + timeoutMin * 60_000;
   let app = await api.get<ContainerApp>(`/v1/containers/${appId}`);
+  let failed: Release | undefined;
+  let died: ReleaseOutcome | undefined;
+  let diedSince = 0;
+  let nextOutcome = Date.now() + OUTCOME_EVERY_MS;
   while (stillRolling(app, before) && Date.now() < until) {
+    if (Date.now() >= nextOutcome) {
+      const now = await newestOutcome(api, appId, seen);
+      nextOutcome = Date.now() + OUTCOME_EVERY_MS;
+      if (now?.outcome === "died") {
+        if (died?.release !== now.release) diedSince = Date.now();
+        died = now;
+        if (now.final || Date.now() - diedSince >= DEAD_FOR_MS) break;
+      } else if (now && now.outcome !== "unknown") died = undefined;
+    }
+    if (app.status !== "deploying") {
+      failed = failedSince(await listReleases(api, appId), seen);
+      if (failed) break;
+    }
     await sleep(3000);
     app = await api.get<ContainerApp>(`/v1/containers/${appId}`);
   }
-  if (app.status === "running" || app.status === "sleeping")
+  const up = app.status === "running" || app.status === "sleeping";
+  if (up && !failed && !stillRolling(app, before)) {
     sp.succeed(`${app.status} · ${liveUrl(app)}`);
-  else sp.fail(`${app.status}${app.status_detail ? ` — ${app.status_detail}` : ""}`);
+    return app;
+  }
+  process.exitCode = 1;
+  if (!died) {
+    const last = await newestOutcome(api, appId, seen);
+    if (last?.outcome === "died") died = last;
+  }
+  if (failed || died) {
+    // Read again: the app row may be older than the release list that told us.
+    app = await api.get<ContainerApp>(`/v1/containers/${appId}`);
+    const number = failed?.number ?? died?.release ?? 0;
+    const why = failed?.detail ? `: ${failed.detail}` : "";
+    sp.fail(`release r${number} did not start${why}`);
+    if (died?.release === number) printDeath(died);
+    if (app.current_release && app.current_release < number)
+      log.step(`r${app.current_release} still serves your visitors · ${liveUrl(app)}`);
+    log.step(`why and how to fix it: zinnector apps diagnose ${app.name}`);
+  } else if (up || app.status === "deploying") {
+    sp.fail(`the new release is not live after ${timeoutMin} min`);
+    log.step(`see where it is: zinnector apps status ${app.name}`);
+  } else sp.fail(`${app.status}${app.status_detail ? ` — ${app.status_detail}` : ""}`);
   return app;
 }
 
@@ -316,6 +428,7 @@ async function followBuild(
     log.step(`watch it: zinnector apps builds ${app.name}`);
     return;
   }
+  const seen = newestNumber(await listReleases(api, app.id));
   const build = await waitForBuild(api, app.id, queued, opts.minutes);
   if (build.status !== "succeeded") {
     if (opts.json) return data(JSON.stringify(build, null, 2));
@@ -328,9 +441,8 @@ async function followBuild(
     }
     return;
   }
-  const after = await waitForRunning(api, app.id, opts.minutes, app.current_release);
-  if (opts.json) return data(JSON.stringify(after, null, 2));
-  if (after.status !== "running" && after.status !== "sleeping") process.exitCode = 1;
+  const after = await waitForRunning(api, app.id, opts.minutes, app.current_release, seen);
+  if (opts.json) data(JSON.stringify(after, null, 2));
 }
 
 /** Which app a folder deploys to: --app, else its `.zinn/app.json` link, else the folder's name. */
@@ -621,15 +733,15 @@ export function registerApps(program: Command): void {
         const api = prof();
         const app = await resolveApp(api, target, opts.org);
         if (opts.image) {
+          const seen = opts.wait ? newestNumber(await listReleases(api, app.id)) : 0;
           const out = await api.post<unknown>(`/v1/containers/${app.id}/deploy`, {
             image: opts.image,
           });
           if (opts.json && !opts.wait) return data(JSON.stringify(out, null, 2));
           log.ok(`deploying ${opts.image} to ${pc.bold(app.name)}`);
           if (!opts.wait) return;
-          const after = await waitForRunning(api, app.id, minutes, app.current_release);
-          if (opts.json) return data(JSON.stringify(after, null, 2));
-          if (after.status !== "running" && after.status !== "sleeping") process.exitCode = 1;
+          const after = await waitForRunning(api, app.id, minutes, app.current_release, seen);
+          if (opts.json) data(JSON.stringify(after, null, 2));
           return;
         }
         const body: Record<string, unknown> = {
@@ -710,12 +822,9 @@ export function registerApps(program: Command): void {
       const api = prof();
       const app = await resolveApp(api, ref, opts.org);
       let target = opts.to ? Number(opts.to) : NaN;
+      const rows = await listReleases(api, app.id);
       if (Number.isNaN(target)) {
-        const res = await api.get<{ results?: Release[] } | Release[]>(
-          `/v1/containers/${app.id}/releases`,
-        );
-        const rows = Array.isArray(res) ? res : (res.results ?? []);
-        const prev = rows.find((r) => r.number !== app.current_release && r.status !== "failed");
+        const prev = previousRelease(rows, app.current_release);
         if (!prev) {
           throw new ZinnectorError({
             message: "there is no earlier release to go back to",
@@ -732,7 +841,7 @@ export function registerApps(program: Command): void {
         return;
       await api.post(`/v1/containers/${app.id}/rollback`, { release: target });
       log.ok(`rolling ${pc.bold(app.name)} back to r${target}`);
-      await waitForRunning(api, app.id, 10, app.current_release);
+      await waitForRunning(api, app.id, 10, app.current_release, newestNumber(rows));
     });
 
   apps

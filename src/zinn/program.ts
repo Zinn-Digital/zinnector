@@ -64,6 +64,8 @@ interface DeployTrial {
   url: string;
   status: string;
   build_status: string;
+  failure_code?: string;
+  failure_file?: string;
   expires_at: string | null;
   claim_token?: string;
   claim_url?: string;
@@ -143,13 +145,22 @@ async function deployTrial(dir: string, upload: boolean | undefined): Promise<vo
   if (trialNow.build_status === "failed") {
     throw new ZinnectorError({
       message: "the trial build failed",
-      detail: `Claim the app to read the build log: ${claim}`,
+      detail: `${trialFailure(trialNow)}Claim the app to read the build log: ${claim}`,
       remedy: "fix it, push, and run zinn deploy again",
     });
   }
   log.ok(`built and released: ${pc.cyan(trialNow.url)}`);
   const until = trialNow.expires_at ? ` before ${trialNow.expires_at}` : "";
   log.step(`it is deleted${until} unless you claim it: ${pc.cyan(claim)}`);
+}
+
+/** The named cause of a failed trial build as the start of a sentence list, or empty. */
+function trialFailure(trial: DeployTrial): string {
+  if (!trial.failure_code) return "";
+  if (trial.failure_code === "unknown_stack")
+    return "Nothing at the root of the repository names a language we build by ourselves: add a Dockerfile. ";
+  const file = trial.failure_file ? ` (${trial.failure_file})` : "";
+  return `Reason: ${trial.failure_code.replaceAll("_", " ")}${file}. `;
 }
 
 function needLink(dir: string): never {

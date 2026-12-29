@@ -2,13 +2,17 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { buildProgram } from "../program.js";
 import {
   buildDone,
+  failedSince,
   liveUrl,
   parsePairs,
   pickApp,
+  previousRelease,
   stillRolling,
+  waitForRunning,
   type ContainerApp,
 } from "./apps.js";
 import { ZinnectorError } from "../lib/errors.js";
+import type { ZinnApi } from "../lib/api.js";
 
 const app = (over: Partial<ContainerApp> = {}): ContainerApp => ({
   id: "01a00023-0000-7000-8000-000000000023",
@@ -101,6 +105,136 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
     expect(stillRolling(app({ status: "deploying", current_release: 5 }), 4)).toBe(true);
     expect(stillRolling(app({ status: "failed", current_release: 4 }), 4)).toBe(false);
     expect(stillRolling(app({ status: "running", current_release: 4 }))).toBe(false);
+  });
+
+  describe("a new release that fails while the older one keeps serving", () => {
+    const rel = (number: number, status: string, detail = "") => ({
+      number,
+      status,
+      detail,
+      image: "x@sha256:0",
+    });
+    const fakeApi = (row: ContainerApp, releases: unknown[]) =>
+      ({
+        get: vi.fn(async (p: string) => (p.endsWith("/releases") ? { results: releases } : row)),
+      }) as unknown as ZinnApi;
+    afterEach(() => {
+      process.exitCode = undefined;
+      vi.useRealTimers();
+    });
+
+    it("ends with exit code 1 at once, never waits to the limit", async () => {
+      const row = app({ status: "running", current_release: 4 });
+      const api = fakeApi(row, [rel(5, "failed", "exit 1"), rel(4, "live")]);
+      await waitForRunning(api, row.id, 10, 4, 4);
+      expect(process.exitCode).toBe(1);
+    });
+
+    it("does not blame an older failed release for this deploy", async () => {
+      expect(failedSince([rel(5, "failed"), rel(4, "live")], 5)).toBeUndefined();
+      expect(failedSince([rel(6, "pending"), rel(5, "failed")], 4)).toBeUndefined();
+      expect(failedSince([rel(6, "failed"), rel(5, "failed")], 5)?.number).toBe(6);
+    });
+
+    it("a release that is not live at the time limit is an error too", async () => {
+      vi.useFakeTimers();
+      const row = app({ status: "running", current_release: 4 });
+      const done = waitForRunning(fakeApi(row, [rel(5, "pending")]), row.id, 1, 4, 4);
+      await vi.advanceTimersByTimeAsync(70_000);
+      await done;
+      expect(process.exitCode).toBe(1);
+    });
+
+    it("a release that comes live leaves the exit code alone", async () => {
+      const row = app({ status: "running", current_release: 5 });
+      await waitForRunning(fakeApi(row, []), row.id, 1, 4, 4);
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    /** An app whose newest release (r5) answers `outcomes`, one after the other. */
+    const deathApi = (row: ContainerApp, outcomes: unknown[]) => {
+      let i = 0;
+      return {
+        get: vi.fn(async (p: string) => {
+          if (p.endsWith("/releases")) return { results: [rel(5, "pending"), rel(4, "live")] };
+          if (!p.endsWith("/releases/5")) return row;
+          const next = outcomes[Math.min(i++, outcomes.length - 1)];
+          if (next instanceof Error) throw next;
+          return next;
+        }),
+      } as unknown as ZinnApi;
+    };
+    const dead = (final = false) => ({
+      release: 5,
+      outcome: "died",
+      final,
+      crash: { reason: "The app stopped with exit code 1." },
+      fix: [{ do: "Set the missing variable", how: "zinnector apps env" }],
+      pods: [{ ready: false, text: "boot\nKeyError: 'API_URL'" }],
+    });
+    const rolling = () => app({ status: "deploying", current_release: 4 });
+    /** Runs the wait and says after how many seconds it ended, and what it printed. */
+    const run = async (api: ZinnApi, minutes: number) => {
+      vi.useFakeTimers();
+      const out: string[] = [];
+      const keep = (s: unknown) => {
+        out.push(String(s));
+        return true;
+      };
+      const spies = [
+        vi.spyOn(process.stderr, "write").mockImplementation(keep),
+        vi.spyOn(process.stdout, "write").mockImplementation(keep),
+        vi.spyOn(console, "log").mockImplementation(keep),
+        vi.spyOn(console, "error").mockImplementation(keep),
+      ];
+      const from = Date.now();
+      let took = -1;
+      const done = waitForRunning(api, rolling().id, minutes, 4, 4).then(() => {
+        took = (Date.now() - from) / 1000;
+      });
+      await vi.advanceTimersByTimeAsync(minutes * 60_000 + 10_000);
+      await done;
+      spies.forEach((s) => s.mockRestore());
+      return { took, text: out.join("\n") };
+    };
+
+    it("an app that keeps dying ends the wait early, with the reason and its last lines", async () => {
+      const { took, text } = await run(deathApi(rolling(), [dead()]), 10);
+      expect(process.exitCode).toBe(1);
+      expect(took).toBeGreaterThanOrEqual(30);
+      expect(took).toBeLessThan(60);
+      expect(text).toContain("release r5 did not start");
+      expect(text).toContain("exit code 1");
+      expect(text).toContain("Set the missing variable");
+      expect(text).toContain("KeyError: 'API_URL'");
+      expect(text).toContain("r4 still serves");
+    });
+
+    it("a death that is final ends it at once; one that recovers does not end it", async () => {
+      expect((await run(deathApi(rolling(), [dead(true)]), 10)).took).toBeLessThan(20);
+      const starting = { release: 5, outcome: "starting", final: false };
+      const { took, text } = await run(deathApi(rolling(), [dead(), dead(), starting]), 2);
+      expect(took).toBeGreaterThanOrEqual(120);
+      expect(text).not.toContain("KeyError");
+    });
+
+    it("an engine that cannot answer changes nothing: the wait runs to its limit", async () => {
+      const { took } = await run(deathApi(rolling(), [new Error("404")]), 1);
+      expect(took).toBeGreaterThanOrEqual(60);
+      expect(process.exitCode).toBe(1);
+    });
+
+    it("rolls back to the newest older release that really ran", () => {
+      const rows = [
+        rel(6, "failed"),
+        rel(5, "live"),
+        rel(4, "superseded", "superseded before it ran"),
+        rel(3, "failed"),
+        rel(2, "superseded"),
+      ];
+      expect(previousRelease(rows, 5)?.number).toBe(2);
+      expect(previousRelease(rows, 2)).toBeUndefined();
+    });
   });
 
   it("treats only succeeded and failed as a finished build", () => {
