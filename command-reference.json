@@ -1,5 +1,5 @@
 {
-  "version": "0.1.17",
+  "version": "0.1.19",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -1150,6 +1150,14 @@
             {
               "flags": "--previous",
               "description": "the output of the previous (crashed) container"
+            },
+            {
+              "flags": "--release <n>",
+              "description": "what this release printed, kept for 30 days"
+            },
+            {
+              "flags": "--part <part>",
+              "description": "with --release: failed, last or start"
             },
             {
               "flags": "-f, --follow",

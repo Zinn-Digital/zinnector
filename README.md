@@ -1617,6 +1617,8 @@ zinnector apps logs [options] <app>
 |---|---|---|
 | `-n, --lines <n>` | how many lines per pod | `"100"` |
 | `--previous` | the output of the previous (crashed) container |  |
+| `--release <n>` | what this release printed, kept for 30 days |  |
+| `--part <part>` | with --release: failed, last or start |  |
 | `-f, --follow` | keep printing new output as it is written, until Ctrl-C |  |
 | `--org <id>` | the organisation (default: the key's own) |  |
 | `--json` | machine-readable output |  |
@@ -3090,7 +3092,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.17**, MIT-licensed, requiring
+currently **v0.1.19**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

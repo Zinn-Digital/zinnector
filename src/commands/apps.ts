@@ -862,6 +862,8 @@ export function registerApps(program: Command): void {
     .description("the tail of an app's live output, per pod")
     .option("-n, --lines <n>", "how many lines per pod", "100")
     .option("--previous", "the output of the previous (crashed) container")
+    .option("--release <n>", "what this release printed, kept for 30 days")
+    .option("--part <part>", "with --release: failed, last or start")
     .option("-f, --follow", "keep printing new output as it is written, until Ctrl-C")
     .option("--org <id>", "the organisation (default: the key's own)")
     .option("--json", "machine-readable output")
@@ -871,6 +873,8 @@ export function registerApps(program: Command): void {
         opts: {
           lines: string;
           previous?: boolean;
+          release?: string;
+          part?: string;
           follow?: boolean;
           org?: string;
           json?: boolean;
@@ -878,6 +882,16 @@ export function registerApps(program: Command): void {
       ) => {
         const api = prof();
         const app = await resolveApp(api, ref, opts.org);
+        if ((opts.follow || opts.previous) && opts.release)
+          throw new ZinnectorError({
+            message: "--release reads kept output, not the running container",
+            remedy: `zinnector apps logs ${ref} --release ${opts.release}`,
+          });
+        if (opts.part && !opts.release)
+          throw new ZinnectorError({
+            message: "--part needs --release",
+            remedy: `zinnector apps logs ${ref} --release <number> --part ${opts.part}`,
+          });
         if (opts.follow) {
           if (opts.previous)
             throw new ZinnectorError({
@@ -889,9 +903,15 @@ export function registerApps(program: Command): void {
         const res = await api.get<Logs>(`/v1/containers/${app.id}/logs`, {
           lines: Number(opts.lines) || 100,
           previous: opts.previous ? true : undefined,
+          release: opts.release,
+          part: opts.part,
         });
         if (opts.json) return data(JSON.stringify(res, null, 2));
         const pods = res.pods ?? [];
+        if (opts.release && pods.length === 0) {
+          log.info(`no output of release ${opts.release} was kept for ${app.name}`);
+          return;
+        }
         if (pods.length === 0) {
           log.info(`no running pods for ${app.name} (${app.status})`);
           if (res.cause?.cause) log.dim(`  ${res.cause.cause}`);

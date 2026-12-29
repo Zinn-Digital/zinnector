@@ -1,6 +1,6 @@
 // ZINNECTOR-AUDIT r4 (owner idea 2, "yes to all 5", 2026-12-23): `zinnector apps logs --follow`.
 //
-// The engine reads pod logs per request (GET /v1/containers/{id}/logs, nothing stored) and
+// The engine reads live pod logs per request (GET /v1/containers/{id}/logs) and
 // prefixes every line with its RFC 3339 timestamp. Following is a poll of a short
 // `since_seconds` window; a window overlaps the last one on purpose (no line is lost between
 // two polls), so each pod keeps the newest timestamp it printed and only newer lines print.
