@@ -149,12 +149,63 @@ async function deployTrial(dir: string, upload: boolean | undefined): Promise<vo
       remedy: "fix it, push, and run zinn deploy again",
     });
   }
-  log.ok(`built and released: ${pc.cyan(trialNow.url)}`);
+  trialNow = await waitForTrial(api, token, trialNow);
+  if (trialNow.status === "failed" || (isStarting(trialNow) && trialNow.failure_code)) {
+    throw trialCrash(trialNow, claim);
+  }
+  if (isStarting(trialNow)) {
+    log.step(`built, and still starting: ${pc.cyan(trialNow.url)} (open it in a minute)`);
+  } else {
+    log.ok(`built and released: ${pc.cyan(trialNow.url)}`);
+  }
   const until = trialNow.expires_at ? ` before ${trialNow.expires_at}` : "";
   log.step(`it is deleted${until} unless you claim it: ${pc.cyan(claim)}`);
 }
 
-/** The named cause of a failed trial build as the start of a sentence list, or empty. */
+/** How long a built trial app may take to answer before the command stops waiting for it. */
+const TRIAL_START_MS = 180_000;
+
+const isStarting = (trial: DeployTrial): boolean =>
+  trial.status === "created" || trial.status === "deploying";
+
+/**
+ * A finished build is not a running app: wait until the app runs, or until it is clear that it
+ * will not. An image that needs root rights never starts here, so that one ends the wait at once;
+ * any other crash may still pass (a database that comes up a moment later), so it gets the time.
+ */
+async function waitForTrial(api: ZinnApi, token: string, built: DeployTrial): Promise<DeployTrial> {
+  let now = built;
+  const until = Date.now() + TRIAL_START_MS;
+  if (isStarting(now)) log.step("built, starting the app");
+  while (isStarting(now) && now.failure_code !== "needs_root" && Date.now() < until) {
+    await sleep(3000);
+    now = await api.post<DeployTrial>(
+      "/v1/public/deploy/trial/status",
+      { claim_token: token },
+      { timeoutMs: 30_000 },
+    );
+  }
+  return now;
+}
+
+/** The error of a trial app that was built and does not run: what is wrong and what to do. */
+function trialCrash(trial: DeployTrial, claim: string): ZinnectorError {
+  if (trial.failure_code === "needs_root") {
+    return new ZinnectorError({
+      message: "the app was built, but its image has to start as root",
+      detail: `Apps here run as a normal user, never as root, so it stopped. Your trial app: ${claim}`,
+      remedy:
+        "use an image that runs as a normal user (for nginx: nginxinc/nginx-unprivileged, port 8080), or add a USER line to your Dockerfile, give that user the folders your app writes to and listen on a port above 1024. Then push and run zinn deploy again",
+    });
+  }
+  return new ZinnectorError({
+    message: "the app was built, but it does not stay running",
+    detail: `${trialFailure(trial)}Claim the app to read what it printed: ${claim}`,
+    remedy: "fix it, push, and run zinn deploy again",
+  });
+}
+
+/** The named cause of a failed trial build or start as the start of a sentence list, or empty. */
 function trialFailure(trial: DeployTrial): string {
   if (!trial.failure_code) return "";
   if (trial.failure_code === "unknown_stack")

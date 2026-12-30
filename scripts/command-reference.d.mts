@@ -38,7 +38,11 @@ export const README_PATH: string;
 export const KB_PATH: string;
 export const README_START: string;
 export const README_END: string;
-export function describeCommand(cmd: Command, parentPath?: string): ReferenceCommand;
+export function describeCommand(
+  cmd: Command,
+  parentPath?: string,
+  published?: Partial<PublishedState>,
+): ReferenceCommand;
 export interface PublishedState {
   version: string;
   unpublished?: Record<string, string>;

@@ -339,6 +339,11 @@
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
     "output": "{\n  \"period\": \"2026-12-01\",\n  \"throttled\": false,\n  \"meters\": { \"requests\": { \"used\": 630, \"limit\": 1500000, \"pct\": 0 } }\n}"
   },
+  "apps live": {
+    "command": "zinnector apps live my-app",
+    "note": "captured from a real run of this command against production on 2026-12-29 (TEST organisation, live updates off), app name and address substituted",
+    "output": "{\n  \"available\": true,\n  \"reason\": \"\",\n  \"enabled\": false,\n  \"stopped\": false,\n  \"script_tag\": \"<script src=\\\"/_zinn/live/client.js\\\" defer></script>\",\n  \"client_url\": \"https://my-app.zinndeploy.app/_zinn/live/client.js\",\n  \"counted\": true,\n  \"pages\": 0,\n  \"pages_limit\": 1000,\n  \"sent_month\": 0,\n  \"delivered_month\": 0,\n  \"delivered_month_limit\": 5000000,\n  \"paused\": false\n}"
+  },
   "apps delete": {
     "command": "zinnector apps delete my-app --yes",
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); without --yes it asks, and refuses when nobody is there to answer",

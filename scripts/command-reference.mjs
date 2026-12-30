@@ -59,7 +59,7 @@ export const README_END = "<!-- command-reference:end -->";
  * Options exclude the implicit `-h, --help`, which every command carries and the
  * rendered surfaces say once rather than 25 times.
  */
-export function describeCommand(cmd, parentPath = "") {
+export function describeCommand(cmd, parentPath = "", published = {}) {
   const path = parentPath ? `${parentPath} ${cmd.name()}` : cmd.name();
   const args = cmd.registeredArguments.map((a) => ({
     name: a.name(),
@@ -77,8 +77,8 @@ export function describeCommand(cmd, parentPath = "") {
       return entry;
     });
   const subcommands = cmd.commands
-    .filter((c) => c.name() !== "help")
-    .map((c) => describeCommand(c, path));
+    .filter((c) => c.name() !== "help" && isPublished(`${path} ${c.name()}`, published))
+    .map((c) => describeCommand(c, path, published));
   return {
     name: path,
     usage: `zinnector ${path} ${cmd.usage()}`.trim(),
@@ -105,7 +105,7 @@ const cmpVersion = (a, b) => {
  * ⛔ The public reference (page, README, KB, llms.txt) lists only what the version on npm
  * has: a command in source but not yet published would send a customer to a command that
  * fails. `published.json` names the published version and the release each unpublished
- * command first ships in; the re-bump car sets `version` to that release and the command
+ * command first ships in, by its full name (`api`, `apps live`); the re-bump car sets `version` to that release and the command
  * appears in the same change, with no other edit.
  */
 export function isPublished(name, published) {
@@ -125,7 +125,7 @@ export function describeProgram(
       .map((o) => ({ flags: o.flags, description: o.description || "" })),
     commands: program.commands
       .filter((c) => c.name() !== "help" && isPublished(c.name(), published))
-      .map((c) => describeCommand(c)),
+      .map((c) => describeCommand(c, "", published)),
   };
 }
 

@@ -65,14 +65,18 @@ describe("cell — a markdown table cell cannot be broken by its own content", (
 
 describe("the public reference lists only what the published version has", () => {
   const published = JSON.parse(read(join(CLI, "published.json")));
-  const names = (r: { commands: { name: string }[] }) => r.commands.map((c) => c.name);
+  const names = (r: ReturnType<typeof describeProgram>) => flatten(r.commands).map((c) => c.name);
 
   it("a command not yet published is absent, and appears the moment the version reaches it", () => {
     // The real manifest may name nothing unpublished (right after a release), so the rule is
-    // proven on a synthetic one: `api` held back until a release the registry lacks.
-    const held = { ...published, unpublished: { ...published.unpublished, api: "99.0.0" } };
+    // proven on a synthetic one: `api` and one command below `apps`, held back until a
+    // release the registry lacks.
+    const held = {
+      ...published,
+      unpublished: { ...published.unpublished, api: "99.0.0", "apps usage": "99.0.0" },
+    };
     for (const [name, since] of Object.entries(held.unpublished) as [string, string][]) {
-      expect(program.commands.map((c) => c.name())).toContain(name); // it is in the source
+      expect(names(describeProgram(program, { version: "999.0.0" }))).toContain(name); // it is in the source
       expect(isPublished(name, held)).toBe(false);
       expect(names(describeProgram(program, held))).not.toContain(name);
       expect(isPublished(name, { ...held, version: since })).toBe(true);

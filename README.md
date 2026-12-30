@@ -2164,6 +2164,52 @@ zinnector apps usage my-app
 }
 ```
 
+#### `zinnector apps live`
+
+Live updates: show, turn on or off, replace the key, or send one.
+
+```text
+zinnector apps live [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--on` | turn live updates on (the app restarts once) |  |
+| `--off` | turn live updates off (the app restarts once) |  |
+| `--new-key` | replace the app's send key (the app restarts once) |  |
+| `--send <name>` | tell every open page that <name> changed; everyone can read it |  |
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps live my-app
+```
+
+**What you see** — captured from a real run of this command against production on 2026-12-29 (TEST organisation, live updates off), app name and address substituted
+
+```text
+{
+  "available": true,
+  "reason": "",
+  "enabled": false,
+  "stopped": false,
+  "script_tag": "<script src=\"/_zinn/live/client.js\" defer></script>",
+  "client_url": "https://my-app.zinndeploy.app/_zinn/live/client.js",
+  "counted": true,
+  "pages": 0,
+  "pages_limit": 1000,
+  "sent_month": 0,
+  "delivered_month": 0,
+  "delivered_month_limit": 5000000,
+  "paused": false
+}
+```
+
 #### `zinnector apps delete`
 
 Delete an app and everything it runs.
@@ -3096,7 +3142,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.20**, MIT-licensed, requiring
+currently **v0.1.21**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

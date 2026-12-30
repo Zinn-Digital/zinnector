@@ -3,6 +3,7 @@ import { buildProgram } from "../program.js";
 import {
   buildDone,
   failedSince,
+  liveChange,
   liveUrl,
   parsePairs,
   pickApp,
@@ -46,10 +47,20 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
       "previews",
       "diagnose",
       "usage",
+      "live",
       "delete",
     ]) {
       expect(sub).toContain(name);
     }
+  });
+
+  it("changes one thing about live updates at a time", () => {
+    expect(liveChange({})).toBeNull();
+    expect(liveChange({ send: "orders" })).toBeNull();
+    expect(liveChange({ on: true })).toEqual({ enabled: true });
+    expect(liveChange({ off: true })).toEqual({ enabled: false });
+    expect(liveChange({ newKey: true })).toEqual({ new_key: true });
+    expect(() => liveChange({ on: true, send: "orders" })).toThrow(ZinnectorError);
   });
 
   it("finds an app by name, host, custom domain or id, ignoring case and scheme", () => {

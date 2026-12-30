@@ -154,6 +154,26 @@ interface Logs {
   cause?: { cause?: string; name?: string };
 }
 
+export interface LiveOptions {
+  on?: boolean;
+  off?: boolean;
+  newKey?: boolean;
+  send?: string;
+  org?: string;
+}
+
+/** What `apps live` changes, or null when it only shows or sends. One thing at a time. */
+export function liveChange(opts: LiveOptions): { enabled?: boolean; new_key?: boolean } | null {
+  if ([opts.on, opts.off, opts.newKey, opts.send].filter(Boolean).length > 1) {
+    throw new ZinnectorError({
+      message: "use one of --on, --off, --new-key and --send at a time",
+      remedy: "zinnector apps live <app> --on",
+    });
+  }
+  if (opts.on || opts.off) return { enabled: Boolean(opts.on) };
+  return opts.newKey ? { new_key: true } : null;
+}
+
 /** The live address of an app: its first custom domain with HTTPS working, else its own host. */
 export function liveUrl(app: Pick<ContainerApp, "host" | "https_domains">): string {
   const host = app.https_domains?.[0] ?? app.host;
@@ -1266,6 +1286,29 @@ export function registerApps(program: Command): void {
       const api = prof();
       const app = await resolveApp(api, ref, opts.org);
       data(JSON.stringify(await api.get(`/v1/containers/${app.id}/usage`), null, 2));
+    });
+
+  apps
+    .command("live")
+    .argument("<app>", "the app, by name, host or id")
+    .description("live updates: show, turn on or off, replace the key, or send one")
+    .option("--on", "turn live updates on (the app restarts once)")
+    .option("--off", "turn live updates off (the app restarts once)")
+    .option("--new-key", "replace the app's send key (the app restarts once)")
+    .option("--send <name>", "tell every open page that <name> changed; everyone can read it")
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .action(async (ref: string, opts: LiveOptions) => {
+      const change = liveChange(opts);
+      const api = prof();
+      const app = await resolveApp(api, ref, opts.org);
+      const path = `/v1/containers/${app.id}/live`;
+      if (opts.send) {
+        await api.post(`${path}/messages`, { name: opts.send });
+        log.ok(`sent ${pc.bold(opts.send)} to every open page of ${pc.bold(app.name)}`);
+        return;
+      }
+      const live = change ? await patch(api, path, change) : await api.get(path);
+      data(JSON.stringify(live, null, 2));
     });
 
   apps

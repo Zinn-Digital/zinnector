@@ -29,7 +29,13 @@ interface Seen {
   headers: Record<string, string>;
 }
 
-function stub(seen: Seen[], finalBuild = "succeeded", failure: Record<string, string> = {}): void {
+function stub(
+  seen: Seen[],
+  finalBuild = "succeeded",
+  failure: Record<string, string> = {},
+  statuses: string[] = ["running"],
+): void {
+  let polls = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string | URL, init?: RequestInit) => {
@@ -57,8 +63,11 @@ function stub(seen: Seen[], finalBuild = "succeeded", failure: Record<string, st
           { ...base, build_status: "queued", claim_token: TOKEN, claim_url: CLAIM, build_id: "b1" },
           201,
         );
-      if (u.endsWith("/v1/public/deploy/trial/status"))
-        return json({ ...base, status: "running", build_status: finalBuild, ...failure });
+      if (u.endsWith("/v1/public/deploy/trial/status")) {
+        const status = statuses[Math.min(polls, statuses.length - 1)];
+        polls += 1;
+        return json({ ...base, status, build_status: finalBuild, ...failure });
+      }
       return json({ error: { code: "unexpected", message: u } }, 500);
     }),
   );
@@ -142,6 +151,86 @@ describe("zinn deploy with no key", () => {
     },
     20_000,
   );
+
+  describe("a built app that does not run yet", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    /** Runs the deploy while the clock is driven; gives the error it ended with, if any. */
+    async function deployed(): Promise<ZinnectorError | undefined> {
+      const dir = mkdtempSync(join(tmpdir(), "zinn-trial-"));
+      let done = false;
+      const end = run(["deploy", dir]).then(
+        () => undefined,
+        (err: unknown) => err as ZinnectorError,
+      );
+      void end.finally(() => (done = true));
+      for (let i = 0; i < 400 && !done; i += 1) await vi.advanceTimersByTimeAsync(1000);
+      expect(done).toBe(true);
+      return end;
+    }
+    const polls = (seen: Seen[]): number => seen.filter((s) => s.url.endsWith("/status")).length;
+
+    it("is released only once it runs", async () => {
+      const seen: Seen[] = [];
+      stub(seen, "succeeded", {}, ["created", "deploying", "deploying", "running"]);
+      expect(await deployed()).toBeUndefined();
+      expect(polls(seen)).toBe(4);
+      expect(out.join("")).toContain("built and released");
+    });
+
+    it("that needs root ends at once with what is wrong and what to do", async () => {
+      const seen: Seen[] = [];
+      stub(seen, "succeeded", { failure_code: "needs_root", failure_file: "" }, ["deploying"]);
+      const err = await deployed();
+      expect(polls(seen)).toBe(1);
+      expect(err).toBeInstanceOf(ZinnectorError);
+      expect(err?.message).toContain("has to start as root");
+      expect(err?.detail).toContain(CLAIM);
+      expect(err?.remedy).toContain("nginxinc/nginx-unprivileged");
+      expect(err?.remedy).toContain("USER line");
+      expect(out.join("")).not.toContain("released");
+    });
+
+    it("that crashes for another reason gets its time, then an error with the reason", async () => {
+      const seen: Seen[] = [];
+      stub(seen, "succeeded", { failure_code: "missing_env", failure_file: "API_KEY" }, [
+        "deploying",
+      ]);
+      const err = await deployed();
+      expect(polls(seen)).toBeGreaterThan(50);
+      expect(err?.message).toContain("does not stay running");
+      expect(err?.detail).toContain("Reason: missing env (API_KEY)");
+      expect(out.join("")).not.toContain("released");
+    });
+
+    it("that crashed for another reason and then runs is released", async () => {
+      stub([], "succeeded", { failure_code: "missing_env" }, ["deploying", "deploying", "running"]);
+      expect(await deployed()).toBeUndefined();
+      expect(out.join("")).toContain("built and released");
+    });
+
+    it("that gave up is an error at once, also with no known reason", async () => {
+      const seen: Seen[] = [];
+      stub(seen, "succeeded", {}, ["deploying", "failed"]);
+      const err = await deployed();
+      expect(polls(seen)).toBe(2);
+      expect(err?.message).toContain("does not stay running");
+      expect(err?.detail).toMatch(/^Claim the app/);
+    });
+
+    it("with nothing known after three minutes is still starting, never released", async () => {
+      stub([], "succeeded", {}, ["deploying"]);
+      expect(await deployed()).toBeUndefined();
+      const text = out.join("");
+      expect(text).toContain("still starting");
+      expect(text).toContain("https://shop-a1b2c3.zinncontainers.com");
+      expect(text).toContain(CLAIM);
+      expect(text).not.toContain("released");
+    });
+  });
 
   it("a used-up trial allowance says sign up, never 'wait a minute'", async () => {
     const f = vi.fn(

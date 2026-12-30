@@ -1,5 +1,5 @@
 {
-  "version": "0.1.20",
+  "version": "0.1.21",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -1659,6 +1659,47 @@
             "command": "zinnector apps usage my-app",
             "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
             "output": "{\n  \"period\": \"2026-12-01\",\n  \"throttled\": false,\n  \"meters\": { \"requests\": { \"used\": 630, \"limit\": 1500000, \"pct\": 0 } }\n}"
+          }
+        },
+        {
+          "name": "apps live",
+          "usage": "zinnector apps live [options] <app>",
+          "description": "live updates: show, turn on or off, replace the key, or send one",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--on",
+              "description": "turn live updates on (the app restarts once)"
+            },
+            {
+              "flags": "--off",
+              "description": "turn live updates off (the app restarts once)"
+            },
+            {
+              "flags": "--new-key",
+              "description": "replace the app's send key (the app restarts once)"
+            },
+            {
+              "flags": "--send <name>",
+              "description": "tell every open page that <name> changed; everyone can read it"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps live my-app",
+            "note": "captured from a real run of this command against production on 2026-12-29 (TEST organisation, live updates off), app name and address substituted",
+            "output": "{\n  \"available\": true,\n  \"reason\": \"\",\n  \"enabled\": false,\n  \"stopped\": false,\n  \"script_tag\": \"<script src=\\\"/_zinn/live/client.js\\\" defer></script>\",\n  \"client_url\": \"https://my-app.zinndeploy.app/_zinn/live/client.js\",\n  \"counted\": true,\n  \"pages\": 0,\n  \"pages_limit\": 1000,\n  \"sent_month\": 0,\n  \"delivered_month\": 0,\n  \"delivered_month_limit\": 5000000,\n  \"paused\": false\n}"
           }
         },
         {
