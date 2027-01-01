@@ -1,5 +1,5 @@
 {
-  "version": "0.1.21",
+  "version": "0.1.22",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -906,6 +906,10 @@
               "description": "health-check path, e.g. /healthz"
             },
             {
+              "flags": "--store-files",
+              "description": "the app stores files: what it saves in /data stays after a deploy"
+            },
+            {
               "flags": "--env <KEY=value...>",
               "description": "plain environment variables"
             },
@@ -923,6 +927,61 @@
             "command": "zinnector apps create my-app --port 8080",
             "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",
             "output": "✔ created my-app (ctr_free) · 01a00024-0000-7000-8000-000000000024\n→ next: zinnector apps deploy my-app --git https://github.com/you/repo"
+          }
+        },
+        {
+          "name": "apps from-site",
+          "usage": "zinnector apps from-site [options] [site]",
+          "description": "put a copy of a hosted site on Zinn® Deploy; the site itself does not change",
+          "arguments": [
+            {
+              "name": "site",
+              "required": false,
+              "variadic": false,
+              "description": "a site id, primary domain or name (default: the linked site)"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--app <app>",
+              "description": "an app you already have (default: a new app)"
+            },
+            {
+              "flags": "--plan <code>",
+              "description": "the plan of the new app",
+              "default": "ctr_free"
+            },
+            {
+              "flags": "--name <name>",
+              "description": "the name of the new app (default: the site's domain)"
+            },
+            {
+              "flags": "--copy-env",
+              "description": "copy the site's build variables; the app keeps them as secrets"
+            },
+            {
+              "flags": "--yes",
+              "description": "replace what the app named with --app shows now"
+            },
+            {
+              "flags": "--no-wait",
+              "description": "return once the build is queued"
+            },
+            {
+              "flags": "--timeout <minutes>",
+              "description": "how long to wait",
+              "default": "20"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps from-site example.com",
+            "note": "a real run of 2027-01-01, with --plan ctr_512m because the free app of that account was in use; the names are changed. --app <app> puts the site on an app you already have",
+            "output": "✔ example.com goes to example.com · https://example-com-9c6a0e.zinndeploy.app\n  The site you have now does not change.\n→ build #1 queued\n→ build #1 building\n→ build #1 succeeded\n✔ build #1 succeeded\n→ rolling out\n✔ running · https://example-com-9c6a0e.zinndeploy.app"
           }
         },
         {
@@ -957,7 +1016,7 @@
         {
           "name": "apps deploy",
           "usage": "zinnector apps deploy [options] [target]",
-          "description": "deploy a local folder (no git needed), build a public git repository, or deploy an image",
+          "description": "deploy a local folder (no git needed), build a public git repository, or deploy an image; every build starts clean",
           "arguments": [
             {
               "name": "target",
@@ -1688,7 +1747,7 @@
             },
             {
               "flags": "--send <name>",
-              "description": "tell every open page that <name> changed; everyone can read it"
+              "description": "tell every open page that this name changed; everyone can read it"
             },
             {
               "flags": "--org <id>",

@@ -1378,6 +1378,7 @@ zinnector apps create [options] <name>
 | `--plan <code>` | ctr_free, ctr_512m, ctr_1g, ctr_2g, ctr_4g or ctr_8g | `"ctr_free"` |
 | `--port <n>` | the port the app listens on |  |
 | `--health <path>` | health-check path, e.g. /healthz |  |
+| `--store-files` | the app stores files: what it saves in /data stays after a deploy |  |
 | `--env <KEY=value...>` | plain environment variables |  |
 | `--org <id>` | the organisation (default: the key's own) |  |
 | `--json` | machine-readable output |  |
@@ -1393,6 +1394,48 @@ zinnector apps create my-app --port 8080
 ```text
 ✔ created my-app (ctr_free) · 01a00024-0000-7000-8000-000000000024
 → next: zinnector apps deploy my-app --git https://github.com/you/repo
+```
+
+#### `zinnector apps from-site`
+
+Put a copy of a hosted site on Zinn® Deploy; the site itself does not change.
+
+```text
+zinnector apps from-site [options] [site]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `site` | no | a site id, primary domain or name (default: the linked site) |
+
+| option | what it does | default |
+|---|---|---|
+| `--app <app>` | an app you already have (default: a new app) |  |
+| `--plan <code>` | the plan of the new app | `"ctr_free"` |
+| `--name <name>` | the name of the new app (default: the site's domain) |  |
+| `--copy-env` | copy the site's build variables; the app keeps them as secrets |  |
+| `--yes` | replace what the app named with --app shows now |  |
+| `--no-wait` | return once the build is queued |  |
+| `--timeout <minutes>` | how long to wait | `"20"` |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps from-site example.com
+```
+
+**What you see** — a real run of 2027-01-01, with --plan ctr_512m because the free app of that account was in use; the names are changed. --app <app> puts the site on an app you already have
+
+```text
+✔ example.com goes to example.com · https://example-com-9c6a0e.zinndeploy.app
+  The site you have now does not change.
+→ build #1 queued
+→ build #1 building
+→ build #1 succeeded
+✔ build #1 succeeded
+→ rolling out
+✔ running · https://example-com-9c6a0e.zinndeploy.app
 ```
 
 #### `zinnector apps status`
@@ -1438,7 +1481,7 @@ secrets       DATABASE_URL
 
 #### `zinnector apps deploy`
 
-Deploy a local folder (no git needed), build a public git repository, or deploy an image.
+Deploy a local folder (no git needed), build a public git repository, or deploy an image; every build starts clean.
 
 ```text
 zinnector apps deploy [options] [target]
@@ -2181,7 +2224,7 @@ zinnector apps live [options] <app>
 | `--on` | turn live updates on (the app restarts once) |  |
 | `--off` | turn live updates off (the app restarts once) |  |
 | `--new-key` | replace the app's send key (the app restarts once) |  |
-| `--send <name>` | tell every open page that <name> changed; everyone can read it |  |
+| `--send <name>` | tell every open page that this name changed; everyone can read it |  |
 | `--org <id>` | the organisation (default: the key's own) |  |
 
 **Example**
@@ -3142,7 +3185,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.21**, MIT-licensed, requiring
+currently **v0.1.22**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

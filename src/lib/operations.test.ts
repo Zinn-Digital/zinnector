@@ -40,6 +40,16 @@ describe("operation catalogue (generated from openapi/openapi.yaml)", () => {
     expect(tracker.test("PHP 8.3 on port 2083, HTTP-2")).toBe(false);
   });
 
+  it("lists no operation that answers 404 to every API client", () => {
+    const shut = OPERATIONS.filter((o) =>
+      /^\/v1\/(?:github-app\/(?:sign-in|install)|public\/app-signin)(?:\/|$)/.test(o.path),
+    ).map((o) => o.id);
+    expect(shut).toEqual([]);
+    // The neighbours that do work stay.
+    for (const id of ["listContainerBookings", "getContainerBooking"])
+      expect(findOperation(id).id).toBe(id);
+  });
+
   it("suggests near matches for an unknown id", () => {
     let remedy = "";
     try {

@@ -264,6 +264,11 @@
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation); zero-config (zinn:auto) unless --dockerfile names one; --image deploys a ready image instead",
     "output": "→ build #1 queued\n→ build #1 building\n✔ build #1 succeeded\n✔ running · https://my-app-2c1edd.zinndeploy.app"
   },
+  "apps from-site": {
+    "command": "zinnector apps from-site example.com",
+    "note": "a real run of 2027-01-01, with --plan ctr_512m because the free app of that account was in use; the names are changed. --app <app> puts the site on an app you already have",
+    "output": "✔ example.com goes to example.com · https://example-com-9c6a0e.zinndeploy.app\n  The site you have now does not change.\n→ build #1 queued\n→ build #1 building\n→ build #1 succeeded\n✔ build #1 succeeded\n→ rolling out\n✔ running · https://example-com-9c6a0e.zinndeploy.app"
+  },
   "apps builds": {
     "command": "zinnector apps builds my-app",
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",

@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 import { ZinnApi, sleep } from "../lib/api.js";
 import { ApiError, ZinnectorError } from "../lib/errors.js";
-import { looksLikeId } from "../lib/resolve.js";
+import { looksLikeId, resolveSite } from "../lib/resolve.js";
 import { confirm, isInteractive } from "../lib/prompt.js";
 import { data, heading, log, orDash, pc, spinner, table } from "../lib/ui.js";
 import { statusChip } from "./sites.js";
@@ -35,6 +35,8 @@ export interface ContainerApp {
   host?: string;
   port?: number;
   health_path?: string;
+  /** The app stores files: `/data` stays after a deploy. */
+  volume?: boolean;
   auto_deploy?: boolean;
   /** A pull request gets its own preview app (paid plans). */
   pr_previews?: boolean;
@@ -571,6 +573,112 @@ async function deployFolder(
   await followBuild(api, app, build, opts);
 }
 
+/** `GET /v1/sites/{siteId}/zinn-deploy`: what it takes to put a site on Zinn® Deploy. */
+interface SiteOnDeploy {
+  open: boolean;
+  suits: boolean;
+  reason: string | null;
+  apps: { id: string; name: string; host: string; in_use: boolean }[];
+}
+
+const NOT_SUITED: Record<string, string> = {
+  site_not_active: "The site is not active at the moment.",
+  needs_own_server: "Zinn® Deploy takes static and Node.js sites; this one stays on its server.",
+  git_server: "Its repository is not on github.com or gitlab.com.",
+  needs_git: "A Node.js site is built from its source code: connect its Git repository first.",
+  files_not_known: "Its files were uploaded by hand, so there is no source to build from.",
+};
+
+interface FromSiteOptions {
+  app?: string;
+  plan: string;
+  name?: string;
+  copyEnv?: boolean;
+  yes?: boolean;
+  wait: boolean;
+  timeout: string;
+  json?: boolean;
+}
+
+/** The site itself never changes: a copy goes to a new app, or to the one named with --app. */
+async function siteToApp(
+  api: ZinnApi,
+  ref: string | undefined,
+  opts: FromSiteOptions,
+): Promise<void> {
+  const site = await resolveSite(api, ref);
+  const label = site.primary_domain || site.name;
+  const page = `https://app.zinndigital.com/sites/${site.id}/deploy`;
+  const state = await api.get<SiteOnDeploy>(`/v1/sites/${site.id}/zinn-deploy`);
+  if (!state.open || !state.suits) {
+    throw new ZinnectorError({
+      message: `${label} cannot go to Zinn® Deploy as it is`,
+      detail: NOT_SUITED[state.reason ?? ""] ?? "Zinn® Deploy is not open for this account now.",
+      remedy: `${page}  (the page says what to do)`,
+    });
+  }
+  const body: Record<string, unknown> = { copy_env: Boolean(opts.copyEnv) };
+  if (opts.app) {
+    const wanted = opts.app.toLowerCase();
+    const app = state.apps.find((a) => [a.id, a.name.toLowerCase(), a.host].includes(wanted));
+    if (!app) {
+      throw new ZinnectorError({
+        message: `no app called ${opts.app} in the account of ${label}`,
+        remedy: "zinnector apps list",
+      });
+    }
+    if (app.in_use) {
+      const sure =
+        opts.yes ||
+        (await confirm(`${app.name} shows something else now. Replace it with ${label}?`, false));
+      if (!sure) {
+        throw new ZinnectorError({
+          message: `${app.name} shows something else now, so nothing was started`,
+          remedy: "add --yes to replace it, or leave out --app to make a new app",
+        });
+      }
+      body["confirm_replace"] = true;
+    }
+    body["app_id"] = app.id;
+  } else {
+    body["plan"] = opts.plan;
+    if (opts.name) body["name"] = opts.name;
+  }
+  const out = await api
+    .request<{ app: ContainerApp; build: Build; env_skipped: string[] }>(
+      `/v1/sites/${site.id}/zinn-deploy`,
+      { method: "POST", body, idempotent: true },
+    )
+    .catch((e: unknown) => {
+      if (e instanceof ApiError && e.status === 402) {
+        throw new ZinnectorError({
+          message: `no ${opts.plan} plan is free to put this site on`,
+          detail: e.detail ?? "Each plan runs one app; the free plan is a $0 order.",
+          remedy: `${page}  (one press there makes the free plan and starts)`,
+        });
+      }
+      // `free_one`, `free_person`, ...: the account's free app is used; the page cannot help here.
+      if (e instanceof ApiError && e.status === 409 && e.code?.toLowerCase().startsWith("free_")) {
+        throw new ZinnectorError({
+          message: `${label} cannot have a new app on the free plan`,
+          detail: e.detail ?? e.message,
+          remedy: "add --plan <code> for a paid plan you have, or --app <app> for an app you have",
+        });
+      }
+      throw e;
+    });
+  if (!opts.json) {
+    log.ok(`${label} goes to ${pc.bold(out.app.name)} · ${liveUrl(out.app)}`);
+    log.dim("  The site you have now does not change.");
+    if (out.env_skipped.length) log.warn(`variables not copied: ${out.env_skipped.join(", ")}`);
+  }
+  await followBuild(api, out.app, out.build, {
+    wait: opts.wait,
+    json: opts.json,
+    minutes: Number(opts.timeout) || 20,
+  });
+}
+
 export function registerApps(program: Command): void {
   const apps = program
     .command("apps")
@@ -618,6 +726,7 @@ export function registerApps(program: Command): void {
     .option("--plan <code>", "ctr_free, ctr_512m, ctr_1g, ctr_2g, ctr_4g or ctr_8g", "ctr_free")
     .option("--port <n>", "the port the app listens on")
     .option("--health <path>", "health-check path, e.g. /healthz")
+    .option("--store-files", "the app stores files: what it saves in /data stays after a deploy")
     .option("--env <KEY=value...>", "plain environment variables")
     .option("--org <id>", "the organisation (default: the key's own)")
     .option("--json", "machine-readable output")
@@ -628,6 +737,7 @@ export function registerApps(program: Command): void {
           plan: string;
           port?: string;
           health?: string;
+          storeFiles?: boolean;
           env?: string[];
           org?: string;
           json?: boolean;
@@ -638,6 +748,7 @@ export function registerApps(program: Command): void {
         const body: Record<string, unknown> = { name, plan: opts.plan };
         if (opts.port) body["port"] = Number(opts.port);
         if (opts.health) body["health_path"] = opts.health;
+        if (opts.storeFiles) body["volume"] = true;
         if (opts.env?.length) body["env"] = parsePairs(opts.env);
         const app = await api
           .request<ContainerApp>("/v1/containers", {
@@ -665,6 +776,20 @@ export function registerApps(program: Command): void {
     );
 
   apps
+    .command("from-site")
+    .argument("[site]", "a site id, primary domain or name (default: the linked site)")
+    .description("put a copy of a hosted site on Zinn® Deploy; the site itself does not change")
+    .option("--app <app>", "an app you already have (default: a new app)")
+    .option("--plan <code>", "the plan of the new app", "ctr_free")
+    .option("--name <name>", "the name of the new app (default: the site's domain)")
+    .option("--copy-env", "copy the site's build variables; the app keeps them as secrets")
+    .option("--yes", "replace what the app named with --app shows now")
+    .option("--no-wait", "return once the build is queued")
+    .option("--timeout <minutes>", "how long to wait", "20")
+    .option("--json", "machine-readable output")
+    .action((ref: string | undefined, opts: FromSiteOptions) => siteToApp(prof(), ref, opts));
+
+  apps
     .command("status")
     .argument("<app>", "the app, by name, host or id")
     .description("one app: status, release, address, plan, env names")
@@ -686,6 +811,7 @@ export function registerApps(program: Command): void {
           ["release", app.current_release ? `r${app.current_release}` : pc.dim("none yet")],
           ["port", orDash(app.port)],
           ["health path", orDash(app.health_path)],
+          ["stores files", app.volume ? "yes, in /data" : "no"],
           ["auto deploy", app.auto_deploy ? "on" : "off"],
           ["domains", (app.custom_domains ?? []).join(", ") || pc.dim("—")],
           ["env", Object.keys(app.env ?? {}).join(", ") || pc.dim("—")],
@@ -699,7 +825,7 @@ export function registerApps(program: Command): void {
     .command("deploy")
     .argument("[target]", "a local folder to deploy (e.g. .), or the app with --git / --image")
     .description(
-      "deploy a local folder (no git needed), build a public git repository, or deploy an image",
+      "deploy a local folder (no git needed), build a public git repository, or deploy an image; every build starts clean",
     )
     .option(
       "--app <app>",
@@ -1295,7 +1421,7 @@ export function registerApps(program: Command): void {
     .option("--on", "turn live updates on (the app restarts once)")
     .option("--off", "turn live updates off (the app restarts once)")
     .option("--new-key", "replace the app's send key (the app restarts once)")
-    .option("--send <name>", "tell every open page that <name> changed; everyone can read it")
+    .option("--send <name>", "tell every open page that this name changed; everyone can read it")
     .option("--org <id>", "the organisation (default: the key's own)")
     .action(async (ref: string, opts: LiveOptions) => {
       const change = liveChange(opts);
