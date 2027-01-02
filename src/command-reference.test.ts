@@ -84,6 +84,21 @@ describe("the public reference lists only what the published version has", () =>
     }
   });
 
+  it("an option not yet published is absent, and appears the moment the version reaches it", () => {
+    const flags = (version: string) =>
+      flatten(
+        describeProgram(program, {
+          version,
+          unpublishedOptions: { "apps create --store-files": "99.0.0" },
+        }).commands,
+      )
+        .find((c) => c.name === "apps create")
+        ?.options.map((o: { flags: string }) => o.flags);
+    expect(flags("98.0.0")).not.toContain("--store-files");
+    expect(flags("98.0.0")).toContain("--port <n>");
+    expect(flags("99.0.0")).toContain("--store-files");
+  });
+
   it("the published version is the package version", () => {
     const pkg = JSON.parse(read(join(CLI, "package.json")));
     expect(published.version).toBe(pkg.version);

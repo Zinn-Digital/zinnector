@@ -1379,6 +1379,7 @@ zinnector apps create [options] <name>
 | `--port <n>` | the port the app listens on |  |
 | `--health <path>` | health-check path, e.g. /healthz |  |
 | `--store-files` | the app stores files: what it saves in /data stays after a deploy |  |
+| `--location <place>` | where it runs, by code or city (default: Nuremberg) |  |
 | `--env <KEY=value...>` | plain environment variables |  |
 | `--org <id>` | the organisation (default: the key's own) |  |
 | `--json` | machine-readable output |  |
@@ -1642,6 +1643,127 @@ zinnector apps restart my-app
 
 ```text
 ✔ restarting my-app
+```
+
+#### `zinnector apps store-files`
+
+Not open yet. Give an app you already have a storage disk: what it saves in /data stays.
+
+```text
+zinnector apps store-files [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `-y, --yes` | do not ask |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps store-files my-app --yes
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ my-app has a storage disk: files in /data stay after every deploy
+```
+
+#### `zinnector apps stop`
+
+Stop an app until you start it again; its plan and price stay the same.
+
+```text
+zinnector apps stop [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `-y, --yes` | do not ask |  |
+
+**Example**
+
+```bash
+zinnector apps stop my-app --yes
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ stopping my-app
+  nothing is deleted; run it again with: zinnector apps start my-app
+```
+
+#### `zinnector apps start`
+
+Start a stopped app: its newest release runs again.
+
+```text
+zinnector apps start [options] <app>
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+
+| option | what it does | default |
+|---|---|---|
+| `--org <id>` | the organisation (default: the key's own) |  |
+
+**Example**
+
+```bash
+zinnector apps start my-app
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ starting my-app
+  see when it is running: zinnector apps status my-app
+```
+
+#### `zinnector apps move`
+
+Move an app to another location; an app can move once every 30 days.
+
+```text
+zinnector apps move [options] <app> [location]
+```
+
+| argument | required | what it is |
+|---|---|---|
+| `app` | yes | the app, by name, host or id |
+| `location` | no | the new location, by code or city (default: show where it can go) |
+
+| option | what it does | default |
+|---|---|---|
+| `--secrets-from-env` | take the app's secrets from environment variables of the same names |  |
+| `--org <id>` | the organisation (default: the key's own) |  |
+| `-y, --yes` | do not ask |  |
+| `--json` | machine-readable output |  |
+
+**Example**
+
+```bash
+zinnector apps move my-app singapore --yes
+```
+
+**What you see** — the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production
+
+```text
+✔ my-app runs in Singapore
 ```
 
 #### `zinnector apps logs`
@@ -3185,7 +3307,7 @@ published by `scripts/cli-repo-sync.py`. Edits made here are overwritten by the 
 sync — open an issue or a pull request and we will land it upstream.
 
 This is the source of [`zinnector`](https://www.npmjs.com/package/zinnector) —
-currently **v0.1.22**, MIT-licensed, requiring
+currently **v0.1.24**, MIT-licensed, requiring
 Node `>=24.24.0`.
 
 It ships 18 command groups: `ai`, `api`, `apps`, `auth`, `bulk`, `check`, `dev`, `domains`, `estate`, `hosting`, `link`, `mcp`, `new`, `pull`, `push`, `share`, `sites`, `sync`.

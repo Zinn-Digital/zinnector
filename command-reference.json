@@ -1,5 +1,5 @@
 {
-  "version": "0.1.22",
+  "version": "0.1.24",
   "rootOptions": [
     {
       "flags": "-V, --version",
@@ -910,6 +910,10 @@
               "description": "the app stores files: what it saves in /data stays after a deploy"
             },
             {
+              "flags": "--location <place>",
+              "description": "where it runs, by code or city (default: Nuremberg)"
+            },
+            {
               "flags": "--env <KEY=value...>",
               "description": "plain environment variables"
             },
@@ -1186,6 +1190,136 @@
             "command": "zinnector apps restart my-app",
             "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
             "output": "✔ restarting my-app"
+          }
+        },
+        {
+          "name": "apps store-files",
+          "usage": "zinnector apps store-files [options] <app>",
+          "description": "Not open yet. Give an app you already have a storage disk: what it saves in /data stays",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "-y, --yes",
+              "description": "do not ask"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps store-files my-app --yes",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "✔ my-app has a storage disk: files in /data stay after every deploy"
+          }
+        },
+        {
+          "name": "apps stop",
+          "usage": "zinnector apps stop [options] <app>",
+          "description": "stop an app until you start it again; its plan and price stay the same",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "-y, --yes",
+              "description": "do not ask"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps stop my-app --yes",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "✔ stopping my-app\n  nothing is deleted; run it again with: zinnector apps start my-app"
+          }
+        },
+        {
+          "name": "apps start",
+          "usage": "zinnector apps start [options] <app>",
+          "description": "start a stopped app: its newest release runs again",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps start my-app",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "✔ starting my-app\n  see when it is running: zinnector apps status my-app"
+          }
+        },
+        {
+          "name": "apps move",
+          "usage": "zinnector apps move [options] <app> [location]",
+          "description": "move an app to another location; an app can move once every 30 days",
+          "arguments": [
+            {
+              "name": "app",
+              "required": true,
+              "variadic": false,
+              "description": "the app, by name, host or id"
+            },
+            {
+              "name": "location",
+              "required": false,
+              "variadic": false,
+              "description": "the new location, by code or city (default: show where it can go)"
+            }
+          ],
+          "options": [
+            {
+              "flags": "--secrets-from-env",
+              "description": "take the app's secrets from environment variables of the same names"
+            },
+            {
+              "flags": "--org <id>",
+              "description": "the organisation (default: the key's own)"
+            },
+            {
+              "flags": "-y, --yes",
+              "description": "do not ask"
+            },
+            {
+              "flags": "--json",
+              "description": "machine-readable output"
+            }
+          ],
+          "subcommands": [],
+          "example": {
+            "command": "zinnector apps move my-app singapore --yes",
+            "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+            "output": "✔ my-app runs in Singapore"
           }
         },
         {

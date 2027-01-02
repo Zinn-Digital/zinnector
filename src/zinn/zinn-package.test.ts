@@ -37,5 +37,6 @@ describe("cli/scripts/zinn-package.mjs", () => {
     expect(target).toBe(parent.bin["zinn"]?.replace(/^\.\//, ""));
     expect(parent.files).toContain(target);
     expect(launcher.startsWith("#!/usr/bin/env node\n")).toBe(true);
-  });
+    // Starts a second node: the default 5 s would measure box load.
+  }, 60_000);
 });

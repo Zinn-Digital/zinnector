@@ -23,6 +23,17 @@ function collect(v: string, prev: string[]): string[] {
   return [...prev, v];
 }
 
+/** The engine answers an operation that is not open yet with a bare "not found" or a refusal. */
+function notOpenYet(op: { id: string; summary: string }, e: unknown): unknown {
+  if (!op.summary.startsWith("Not open yet") || !(e instanceof ZinnectorError)) return e;
+  return new ZinnectorError({
+    message: `${op.id} is not open yet; nothing was changed`,
+    detail: `The platform answered: ${e.message}`,
+    remedy: "zinnector api list",
+    exitCode: e.exitCode,
+  });
+}
+
 /** `zinnector api`: call any operation in the OpenAPI spec (the catalogue is generated from it). */
 export function registerApi(program: Command): void {
   const api = program
@@ -74,12 +85,15 @@ export function registerApi(program: Command): void {
           return;
         }
         const client = ZinnApi.fromEnv(program.opts()["profile"]);
-        const res = await client.request<unknown>(call.path, {
+        const sent = client.request<unknown>(call.path, {
           method: call.method,
           query: call.query,
           ...(call.body !== undefined ? { body: call.body } : {}),
           ...(call.method !== "GET" ? { idempotent: true } : {}),
           ...(opts.org ? { org: opts.org } : {}),
+        });
+        const res = await sent.catch((e: unknown) => {
+          throw notOpenYet(op, e);
         });
         data(JSON.stringify(res ?? null, null, 2));
         client.warnIfThrottled();

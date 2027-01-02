@@ -41,6 +41,8 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
       "releases",
       "rollback",
       "restart",
+      "stop",
+      "start",
       "logs",
       "env",
       "domains",
@@ -284,6 +286,74 @@ describe("zinnector apps (Zinn Deploy container apps, ZINNECTOR-AUDIT r1)", () =
     expect(new URL(list ?? "").searchParams.get("org_id")).toBe(
       "01a00022-0000-7000-8000-000000000022",
     );
+  });
+
+  describe("stop and start", () => {
+    /** Run one command against an app row; returns the POSTed paths and the printed text. */
+    const run = async (row: Partial<ContainerApp>, ...args: string[]) => {
+      const posted: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string | URL, init?: RequestInit) => {
+          const u = new URL(String(url));
+          if (init?.method === "POST") posted.push(u.pathname);
+          const body = u.pathname.endsWith("/api-keys/current")
+            ? { org_id: "01a00022-0000-7000-8000-000000000022" }
+            : u.pathname.endsWith("/v1/containers")
+              ? { results: [app(row)], plans: [] }
+              : app(row);
+          return new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }),
+      );
+      process.env["ZINNECTOR_TOKEN"] = "zdk_live_unit_test_key";
+      let said = "";
+      const keep = (s: unknown) => ((said += String(s)), true);
+      const spies = [
+        vi.spyOn(process.stdout, "write").mockImplementation(keep),
+        vi.spyOn(process.stderr, "write").mockImplementation(keep),
+        vi.spyOn(console, "log").mockImplementation((...a) => void keep(a.join(" "))),
+        vi.spyOn(console, "error").mockImplementation((...a) => void keep(a.join(" "))),
+      ];
+      try {
+        await buildProgram().parseAsync(["node", "zinnector", "apps", ...args]);
+      } finally {
+        spies.forEach((s) => s.mockRestore());
+        delete process.env["ZINNECTOR_TOKEN"];
+      }
+      return { posted, said };
+    };
+    const ID = app().id;
+
+    it("stop asks the engine to stop this app and names the way back", async () => {
+      const { posted, said } = await run({}, "stop", "My App", "--yes");
+      expect(posted).toEqual([`/v1/containers/${ID}/stop`]);
+      expect(said).toContain("zinnector apps start My App");
+    });
+
+    it("stop never goes ahead unasked: without a person it needs --yes", async () => {
+      await expect(run({}, "stop", "My App")).rejects.toThrow("--yes");
+      expect(vi.mocked(fetch).mock.calls.some(([, i]) => i?.method === "POST")).toBe(false);
+    });
+
+    it("stop on a stopped app sends nothing", async () => {
+      const row = { status: "suspended", stopped_at: "2026-12-31T10:00:00Z" };
+      const { posted, said } = await run(row, "stop", "My App", "--yes");
+      expect(posted).toEqual([]);
+      expect(said).toContain("stopped already");
+    });
+
+    it.each([
+      [{ status: "suspended", stopped_at: "2026-12-31T10:00:00Z" }, "starting"],
+      [{ status: "sleeping", sleep: { stopped_after_failure: true } }, "starting"],
+      [{}, "was not stopped"],
+    ])("start always asks the engine and says what it changed (%j)", async (row, words) => {
+      const { posted, said } = await run(row, "start", "My App");
+      expect(posted).toEqual([`/v1/containers/${ID}/start`]);
+      expect(said).toContain(words);
+    });
   });
 
   it("domains add prints the domain target, never the app's proxied address", async () => {

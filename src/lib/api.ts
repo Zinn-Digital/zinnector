@@ -362,6 +362,16 @@ export class ZinnApi {
       };
     }
 
+    // The engine reached Cloudflare and Cloudflare refused the CUSTOMER'S token. The bare 403
+    // text blamed the Zinn key and advised a new one, which would have changed nothing.
+    if (res.status === 403 && body.code === "CLOUDFLARE_AUTH") {
+      chosen = {
+        message: "Cloudflare refused the Cloudflare token",
+        detail: "Your Zinn sign-in or API key is fine: nothing to change there.",
+        remedy: "create a new token at https://dash.cloudflare.com/profile/api-tokens, then re-run",
+      };
+    }
+
     // Attaching a database to a name the app already uses: say both ways on, not `status`.
     if (res.status === 409 && body.code === "ENV_NAME_TAKEN") {
       chosen = {

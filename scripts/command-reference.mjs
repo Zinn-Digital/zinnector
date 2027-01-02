@@ -68,7 +68,14 @@ export function describeCommand(cmd, parentPath = "", published = {}) {
     description: a.description || "",
   }));
   const options = cmd.options
-    .filter((o) => !o.hidden)
+    .filter(
+      (o) =>
+        !o.hidden &&
+        isPublished(`${path} ${o.long}`, {
+          version: published.version,
+          unpublished: published.unpublishedOptions,
+        }),
+    )
     .map((o) => {
       const entry = { flags: o.flags, description: o.description || "" };
       if (o.defaultValue !== undefined && typeof o.defaultValue !== "function") {
@@ -106,7 +113,8 @@ const cmpVersion = (a, b) => {
  * has: a command in source but not yet published would send a customer to a command that
  * fails. `published.json` names the published version and the release each unpublished
  * command first ships in, by its full name (`api`, `apps live`); the re-bump car sets `version` to that release and the command
- * appears in the same change, with no other edit.
+ * appears in the same change, with no other edit. A new option of a published command is held
+ * back the same way, under `unpublishedOptions` (`apps create --location`).
  */
 export function isPublished(name, published) {
   const since = published.unpublished?.[name];

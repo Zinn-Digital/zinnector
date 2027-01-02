@@ -46,6 +46,7 @@ export function describeCommand(
 export interface PublishedState {
   version: string;
   unpublished?: Record<string, string>;
+  unpublishedOptions?: Record<string, string>;
 }
 export function describeProgram(program: Command, published?: PublishedState): Reference;
 export function isPublished(name: string, published: PublishedState): boolean;

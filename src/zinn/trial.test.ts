@@ -281,5 +281,6 @@ describe("zinn deploy with no key", () => {
       delete process.env["ZINNECTOR_TOKEN"];
     }
     expect(seen.some((s) => s.url.includes("/v1/public/deploy/trial"))).toBe(false);
-  });
+    // The client's real retries wait up to 3.4 s, too near the default 5 s.
+  }, 30_000);
 });

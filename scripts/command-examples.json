@@ -289,6 +289,26 @@
     "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
     "output": "✔ restarting my-app"
   },
+  "apps store-files": {
+    "command": "zinnector apps store-files my-app --yes",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "✔ my-app has a storage disk: files in /data stay after every deploy"
+  },
+  "apps stop": {
+    "command": "zinnector apps stop my-app --yes",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "✔ stopping my-app\n  nothing is deleted; run it again with: zinnector apps start my-app"
+  },
+  "apps start": {
+    "command": "zinnector apps start my-app",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "✔ starting my-app\n  see when it is running: zinnector apps status my-app"
+  },
+  "apps move": {
+    "command": "zinnector apps move my-app singapore --yes",
+    "note": "the exact SHAPE the command prints (headings, columns, messages) with example values; not yet captured against production",
+    "output": "✔ my-app runs in Singapore"
+  },
   "apps logs": {
     "command": "zinnector apps logs my-app -n 3",
     "note": "captured from a real run of 0.1.9 against production on 2026-12-23 (TEST organisation)",

@@ -30,8 +30,17 @@
  *      the per-site role ladder, and `kill` had already reported it gone.
  */
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -269,8 +278,21 @@ const MUTANTS = [
   },
 ];
 
+// The output and the exit of the LAST run, for a red baseline only: without it the audit can say
+// that the suite went red but not which test (0.1.24, 2 Jan 2027: one red baseline, no name).
+const lastRun = {
+  file: join(mkdtempSync(join(tmpdir(), "zinn-audit-")), "last-run.log"),
+  exit: "",
+};
+
+function printLastRun() {
+  const text = readFileSync(lastRun.file, "utf8");
+  console.error(`\nThat run ended with ${lastRun.exit}. Its output (${lastRun.file}):\n`);
+  console.error(text.length > 20_000 ? `...\n${text.slice(-20_000)}` : text);
+}
+
 function runTests() {
-  // Exit code only. A transcript can be partial, buffered or truncated; the
+  // The verdict is the exit code only. A transcript can be partial, buffered or truncated; the
   // exit status of the process cannot.
   // ⛔ Never `shell: true`, and never `npx` either: on Windows `npx` is a `.cmd`
   // shim, and since CVE-2024-27980 a `.cmd` cannot be spawned without a shell at
@@ -278,11 +300,22 @@ function runTests() {
   // 0.1.1 shipped to the owner's PC. The runner is a JavaScript file, so the node
   // that is already running this script runs it, identically on every platform.
   const vitest = join(ROOT, "node_modules", "vitest", "vitest.mjs");
-  const res = spawnSync(process.execPath, [vitest, "run", "--reporter=dot"], {
-    cwd: ROOT,
-    stdio: "ignore",
-    shell: false,
-  });
+  const out = openSync(lastRun.file, "w");
+  let res;
+  try {
+    res = spawnSync(process.execPath, [vitest, "run", "--reporter=dot"], {
+      cwd: ROOT,
+      stdio: ["ignore", out, out],
+      shell: false,
+    });
+  } finally {
+    closeSync(out);
+  }
+  lastRun.exit = res.error
+    ? `no start: ${res.error.message}`
+    : res.signal
+      ? `signal ${res.signal}`
+      : `exit code ${res.status}`;
   return res.status === 0;
 }
 
@@ -409,6 +442,7 @@ try {
     console.error(
       "\nREFUSING TO RUN: the suite is already red, so every mutant would report KILLED for the wrong reason.",
     );
+    printLastRun();
     process.exit(2);
   }
   console.log("green\n");
@@ -447,6 +481,7 @@ try {
       console.error(
         `\nBASELINE BROKEN after mutant ${i + 1}. Restoring and stopping — later verdicts would be meaningless.`,
       );
+      printLastRun();
       restoreAll();
       process.exit(2);
     }
@@ -464,6 +499,7 @@ try {
   restoreAll();
 }
 
+rmSync(dirname(lastRun.file), { recursive: true, force: true });
 console.log(`\n${killed}/${killed + survived} mutants killed`);
 if (problems.length > 0) {
   console.log("\nNot killed:");

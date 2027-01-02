@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import { ZinnApi, sleep } from "../lib/api.js";
 import { ApiError, ZinnectorError } from "../lib/errors.js";
 import { looksLikeId, resolveSite } from "../lib/resolve.js";
-import { confirm, isInteractive } from "../lib/prompt.js";
+import { confirm, isInteractive, secret } from "../lib/prompt.js";
 import { data, heading, log, orDash, pc, spinner, table } from "../lib/ui.js";
 import { statusChip } from "./sites.js";
 import { existsSync, statSync } from "node:fs";
@@ -37,6 +37,8 @@ export interface ContainerApp {
   health_path?: string;
   /** The app stores files: `/data` stays after a deploy. */
   volume?: boolean;
+  /** Whether a disk can be added to this app now; false while that is not open to everybody. */
+  disk_open?: boolean;
   auto_deploy?: boolean;
   /** A pull request gets its own preview app (paid plans). */
   pr_previews?: boolean;
@@ -48,7 +50,9 @@ export interface ContainerApp {
   domain_target?: string;
   env?: Record<string, string>;
   secret_names?: string[];
-  sleep?: { sleeps_when_idle?: boolean; asleep?: boolean };
+  sleep?: { sleeps_when_idle?: boolean; asleep?: boolean; stopped_after_failure?: boolean };
+  /** Set while the customer has stopped the app by hand; null = not stopped by hand. */
+  stopped_at?: string | null;
   created_at?: string;
 }
 
@@ -124,6 +128,22 @@ interface ContainerList {
   needs_plan?: boolean;
   open?: boolean;
   builds_open?: boolean;
+  locations?: Location[];
+}
+
+export interface Location {
+  code: string;
+  city: string;
+  country: string;
+}
+
+/** `GET /v1/containers/{appId}/move`. */
+export interface MoveState {
+  location: string;
+  secrets_needed: string[];
+  next_allowed_at: string | null;
+  places: { location: string; refusal: { message: string } | null }[];
+  move: { id: string; to_location: string; status: string } | null;
 }
 
 interface Release {
@@ -344,6 +364,114 @@ export interface ReleaseOutcome {
 const OUTCOME_EVERY_MS = 10_000;
 /** The engine tries a dead app again; one that is still dead after this long is not coming up. */
 const DEAD_FOR_MS = 30_000;
+
+/** What `store-files` says before it does anything (the same facts as the dashboard's question). */
+const STORE_FILES_FACTS = [
+  "Visitors see a maintenance page for some minutes while the files in /data are copied and checked. Then the app restarts with the disk.",
+  "Not kept: what the app itself writes in the last seconds before the restart, and files outside /data.",
+  "You cannot remove the disk later.",
+] as const;
+
+/** Wait for the copy behind `store-files`: its state is the newest `before_disk` backup. */
+async function waitForDisk(api: ZinnApi, appId: string, minutes: number): Promise<ContainerApp> {
+  const sp = spinner("copying the files in /data to the disk");
+  const until = Date.now() + minutes * 60_000;
+  for (;;) {
+    const app = await api.get<ContainerApp>(`/v1/containers/${appId}`);
+    if (app.volume) {
+      sp.succeed("the disk is there");
+      return app;
+    }
+    const list = await api.get<{ results?: { kind: string; status: string; error?: string }[] }>(
+      `/v1/containers/${appId}/backups`,
+    );
+    const row = (list.results ?? []).find((b) => b.kind === "before_disk");
+    if (row?.status === "failed") {
+      sp.fail("the disk was not added");
+      throw new ZinnectorError({
+        message: "the disk was not added; the app runs on without it",
+        detail: row.error || "The copy did not finish.",
+        remedy: `zinnector apps store-files ${app.name}`,
+      });
+    }
+    if (Date.now() >= until) {
+      sp.fail("still copying");
+      throw new ZinnectorError({
+        message: `the files are still being copied after ${minutes} minutes`,
+        detail: "The copy goes on without this command.",
+        remedy: `zinnector apps status ${app.name}`,
+      });
+    }
+    await sleep(3000);
+  }
+}
+
+/** A location by its code or its city, in any case: `sin` and `Singapore` are the same place. */
+export function pickLocation(places: Location[], wanted: string): string {
+  const w = wanted.trim().toLowerCase();
+  const hit = places.find((p) => p.code.toLowerCase() === w || p.city.toLowerCase() === w);
+  if (hit) return hit.code;
+  throw new ZinnectorError({
+    message: `there is no location called ${wanted}`,
+    detail: `Locations: ${places.map((p) => `${p.code} (${p.city}, ${p.country})`).join(", ")}.`,
+    remedy: "use one of these codes or cities",
+  });
+}
+
+/**
+ * The values a move needs. A secret is never read back from us and never taken from the command
+ * line: typed without an echo, or read from an environment variable of the same name.
+ */
+async function moveSecrets(names: string[], fromEnv: boolean): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const name of names) {
+    const value = fromEnv ? process.env[name] : isInteractive() ? await secret(name) : undefined;
+    if (!value) {
+      throw new ZinnectorError({
+        message: `the move needs the value of ${name} again`,
+        detail: `Secrets of this app: ${names.join(", ")}. Their values can never be read back from us.`,
+        remedy: "set environment variables of the same names and add --secrets-from-env",
+      });
+    }
+    out[name] = value;
+  }
+  return out;
+}
+
+async function waitForMove(
+  api: ZinnApi,
+  app: ContainerApp,
+  city: (code: string) => string,
+  minutes: number,
+): Promise<MoveState> {
+  const sp = spinner(`moving ${app.name}`);
+  const until = Date.now() + minutes * 60_000;
+  for (;;) {
+    const now = await api.get<MoveState>(`/v1/containers/${app.id}/move`);
+    // `draining`: visitors already get the new place; the old one serves on for 11 more minutes.
+    if (now.move?.status === "done" || now.move?.status === "draining") {
+      sp.succeed(`${app.name} runs in ${city(now.location)}`);
+      return now;
+    }
+    if (now.move?.status === "failed") {
+      sp.fail("the app did not move");
+      throw new ZinnectorError({
+        message: `${app.name} did not move; it runs on in ${city(now.location)}, unchanged`,
+        detail: "It did not start in the new location in time.",
+        remedy: `zinnector apps logs ${app.name}`,
+      });
+    }
+    if (Date.now() >= until) {
+      sp.fail("still moving");
+      throw new ZinnectorError({
+        message: `the move is not finished after ${minutes} minutes`,
+        detail: "It goes on without this command.",
+        remedy: `zinnector apps move ${app.name}`,
+      });
+    }
+    await sleep(3000);
+  }
+}
 
 /** The outcome of the newest release after `seen`; an unreadable answer is never an error here. */
 async function newestOutcome(
@@ -727,6 +855,7 @@ export function registerApps(program: Command): void {
     .option("--port <n>", "the port the app listens on")
     .option("--health <path>", "health-check path, e.g. /healthz")
     .option("--store-files", "the app stores files: what it saves in /data stays after a deploy")
+    .option("--location <place>", "where it runs, by code or city (default: Nuremberg)")
     .option("--env <KEY=value...>", "plain environment variables")
     .option("--org <id>", "the organisation (default: the key's own)")
     .option("--json", "machine-readable output")
@@ -738,6 +867,7 @@ export function registerApps(program: Command): void {
           port?: string;
           health?: string;
           storeFiles?: boolean;
+          location?: string;
           env?: string[];
           org?: string;
           json?: boolean;
@@ -749,6 +879,12 @@ export function registerApps(program: Command): void {
         if (opts.port) body["port"] = Number(opts.port);
         if (opts.health) body["health_path"] = opts.health;
         if (opts.storeFiles) body["volume"] = true;
+        if (opts.location) {
+          body["location"] = pickLocation(
+            (await listApps(api, org)).locations ?? [],
+            opts.location,
+          );
+        }
         if (opts.env?.length) body["env"] = parsePairs(opts.env);
         const app = await api
           .request<ContainerApp>("/v1/containers", {
@@ -1004,6 +1140,169 @@ export function registerApps(program: Command): void {
       await api.post(`/v1/containers/${app.id}/heal`, { action: "restart" });
       log.ok(`restarting ${pc.bold(app.name)}`);
     });
+
+  apps
+    .command("store-files")
+    .argument("<app>", "the app, by name, host or id")
+    .description(
+      "Not open yet. Give an app you already have a storage disk: what it saves in /data stays",
+    )
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .option("-y, --yes", "do not ask")
+    .option("--json", "machine-readable output")
+    .action(async (ref: string, opts: { org?: string; yes?: boolean; json?: boolean }) => {
+      const api = prof();
+      let app = await fetchApp(api, ref, opts.org);
+      if (!app.volume) {
+        // Said before the facts and the question: a yes here could only be refused.
+        if (app.disk_open === false) {
+          throw new ZinnectorError({
+            message: "adding a storage disk to an app you already have is not open yet",
+            detail: "Nothing was changed. A new app can have one from the start.",
+            remedy: "zinnector apps create <name> --store-files",
+          });
+        }
+        if (!opts.yes) {
+          if (!isInteractive()) {
+            throw new ZinnectorError({
+              message: "adding a storage disk needs --yes when nobody is there to confirm",
+              detail: STORE_FILES_FACTS.join(" "),
+              remedy: `zinnector apps store-files ${app.name} --yes`,
+            });
+          }
+          for (const fact of STORE_FILES_FACTS) log.plain(fact);
+          if (!(await confirm(`add a storage disk to ${app.name}?`, false))) return;
+        }
+        await patch<ContainerApp>(api, `/v1/containers/${app.id}`, { volume: true });
+        app = await waitForDisk(api, app.id, 30);
+      }
+      if (opts.json) return data(JSON.stringify(app, null, 2));
+      log.ok(`${pc.bold(app.name)} has a storage disk: files in /data stay after every deploy`);
+    });
+
+  apps
+    .command("stop")
+    .argument("<app>", "the app, by name, host or id")
+    .description("stop an app until you start it again; its plan and price stay the same")
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .option("-y, --yes", "do not ask")
+    .action(async (ref: string, opts: { org?: string; yes?: boolean }) => {
+      const api = prof();
+      const app = await fetchApp(api, ref, opts.org);
+      if (app.stopped_at) {
+        log.ok(`${pc.bold(app.name)} is stopped already`);
+        return;
+      }
+      if (!opts.yes) {
+        if (!isInteractive()) {
+          throw new ZinnectorError({
+            message: "stopping an app needs --yes when nobody is there to confirm",
+            remedy: `zinnector apps stop ${app.name} --yes`,
+          });
+        }
+        if (!(await confirm(`stop ${app.name}? visitors see a "paused" page`, false))) return;
+      }
+      await api.post(`/v1/containers/${app.id}/stop`);
+      log.ok(`stopping ${pc.bold(app.name)}`);
+      log.dim(`  nothing is deleted; run it again with: zinnector apps start ${app.name}`);
+    });
+
+  apps
+    .command("start")
+    .argument("<app>", "the app, by name, host or id")
+    .description("start a stopped app: its newest release runs again")
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .action(async (ref: string, opts: { org?: string }) => {
+      const api = prof();
+      const app = await fetchApp(api, ref, opts.org);
+      const stopped = Boolean(app.stopped_at) || app.sleep?.stopped_after_failure === true;
+      // Asked even when it is not stopped: the engine says why it holds an app (unpaid, limit).
+      await api.post(`/v1/containers/${app.id}/start`);
+      if (!stopped) {
+        log.ok(`${pc.bold(app.name)} was not stopped; nothing changed`);
+        return;
+      }
+      log.ok(`starting ${pc.bold(app.name)}`);
+      log.dim(`  see when it is running: zinnector apps status ${app.name}`);
+    });
+
+  apps
+    .command("move")
+    .argument("<app>", "the app, by name, host or id")
+    .argument("[location]", "the new location, by code or city (default: show where it can go)")
+    .description("move an app to another location; an app can move once every 30 days")
+    .option(
+      "--secrets-from-env",
+      "take the app's secrets from environment variables of the same names",
+    )
+    .option("--org <id>", "the organisation (default: the key's own)")
+    .option("-y, --yes", "do not ask")
+    .option("--json", "machine-readable output")
+    .action(
+      async (
+        ref: string,
+        wanted: string | undefined,
+        opts: { secretsFromEnv?: boolean; org?: string; yes?: boolean; json?: boolean },
+      ) => {
+        const api = prof();
+        const app = await fetchApp(api, ref, opts.org);
+        const path = `/v1/containers/${app.id}/move`;
+        const now = await api.get<MoveState>(path);
+        const places = (await listApps(api, app.org_id ?? opts.org)).locations ?? [];
+        const city = (code: string) => places.find((p) => p.code === code)?.city ?? code;
+        if (!wanted) {
+          if (opts.json) return data(JSON.stringify(now, null, 2));
+          heading(`${app.name} runs in ${city(now.location)}`, "");
+          table(
+            now.places.map((p) => [
+              p.location,
+              city(p.location),
+              p.refusal ? p.refusal.message : "can move there now",
+            ]),
+            { head: ["code", "city", ""] },
+          );
+          log.plain("");
+          return;
+        }
+        const to = pickLocation(places, wanted);
+        const no = now.places.find((p) => p.location === to)?.refusal;
+        if (no) {
+          throw new ZinnectorError({
+            message: no.message,
+            remedy: `zinnector apps move ${app.name}`,
+          });
+        }
+        if (to === now.location) {
+          throw new ZinnectorError({
+            message: `${app.name} runs in ${city(to)} already`,
+            remedy: `zinnector apps move ${app.name}`,
+          });
+        }
+        if (!opts.yes) {
+          const facts = [
+            "The old location answers until the app runs in the new one.",
+            "Workers and scheduled jobs pause during the change-over, and its outgoing address changes.",
+            "After this move the app stays there for 30 days.",
+          ];
+          if (!isInteractive()) {
+            throw new ZinnectorError({
+              message: "a move needs --yes when nobody is there to confirm",
+              detail: facts.join(" "),
+              remedy: `zinnector apps move ${app.name} ${to} --yes`,
+            });
+          }
+          for (const fact of facts) log.plain(fact);
+          if (!(await confirm(`move ${app.name} to ${city(to)}?`, false))) return;
+        }
+        const secrets = await moveSecrets(now.secrets_needed, Boolean(opts.secretsFromEnv));
+        await api.post(path, {
+          location: to,
+          ...(now.secrets_needed.length ? { secrets } : {}),
+        });
+        const end = await waitForMove(api, app, city, 20);
+        if (opts.json) return data(JSON.stringify(end, null, 2));
+      },
+    );
 
   apps
     .command("logs")

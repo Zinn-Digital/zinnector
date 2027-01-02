@@ -80,7 +80,8 @@ describe("pack (zinnector apps deploy ., owner idea 1)", () => {
     expect(paths).toContain("src/index.js");
     expect(paths).not.toContain("dist/bundle.js");
     expect(paths).not.toContain(".env");
-  });
+    // Three git starts: on a full box one took 4.7 s (2 Jan 2027), so the default 5 s measures the box.
+  }, 60_000);
 
   it("knows which env files are secrets", () => {
     expect(isSecretFile(".env")).toBe(true);
